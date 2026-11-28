@@ -3,7 +3,8 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .ruff_cache/
-artifact/
+/artifact/
+/artifacts/
 dist/
 build/
 *.egg-info/

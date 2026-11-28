@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from thesaurus.adapters.registry import AdapterRegistry
 from thesaurus.config import CompilerConfig
 from thesaurus.models import Record
@@ -139,6 +141,32 @@ def test_csv_reads_translation_columns(tmp_path: Path) -> None:
         "description": "Expositores de robótica",
     }
     assert record.translations == {"en": {"title": "Pavilion 3"}}
+
+
+def test_csv_metadata_paths(tmp_path: Path) -> None:
+    corpus = tmp_path / "corpus.csv"
+    corpus.write_text(
+        "id,language,title,type,internal\n"
+        "doc-1,es,Título,poi,secret\n",
+        encoding="utf-8",
+    )
+
+    record = read_records(make_config(corpus, format="csv", metadata_paths=["type"]))[0]
+
+    assert record.fields == {"title": "Título", "internal": "secret"}
+    assert record.metadata == {"type": "poi"}
+
+
+def test_adapter_requires_an_input_path() -> None:
+    config = CompilerConfig.model_validate(
+        {
+            "input": {},
+            "languages": {"source": "es"},
+            "models": {"llm": "test", "embedding": "test"},
+        }
+    )
+    with pytest.raises(ValueError, match="input.path"):
+        AdapterRegistry().get(config)
 
 
 def test_source_is_kept_only_when_requested(tmp_path: Path) -> None:

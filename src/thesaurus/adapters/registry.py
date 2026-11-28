@@ -18,6 +18,8 @@ class AdapterRegistry:
         }
 
     def get(self, config: CompilerConfig) -> InputAdapter:
+        if config.input.path is None:
+            raise ValueError("input.path is required when records are not provided")
         fmt = config.input.format
         if fmt == InputFormat.AUTO:
             suffix = config.input.path.suffix.lower().lstrip(".")

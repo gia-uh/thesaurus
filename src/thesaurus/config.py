@@ -32,7 +32,7 @@ class CsvOptions(BaseModel):
 class InputConfig(BaseModel):
     """How to read a corpus and map it to canonical records."""
 
-    path: Path
+    path: Path | None = None
     format: InputFormat = InputFormat.AUTO
     encoding: str = "utf-8"
     id_path: str = "id"
@@ -102,6 +102,7 @@ class GenerationConfig(BaseModel):
     max_concurrency: int = Field(default=4, ge=1)
     retries: int = Field(default=2, ge=0)
     max_field_chars: int = Field(default=8000, gt=0)
+    max_form_chars: int = Field(default=500, gt=0)
 
 
 class ThresholdConfig(BaseModel):
@@ -163,8 +164,10 @@ class OutputConfig(BaseModel):
     """Where and how the artifact is written."""
 
     path: Path = Path("artifact")
+    artifact_id: str | None = None
     layout: Literal["layered"] = "layered"
-    compression: Literal["none", "gzip"] = "none"
+    compression: Literal["none"] = "none"
+    overwrite: bool = False
 
 
 class CompilerConfig(BaseModel):
@@ -191,7 +194,7 @@ def load_config(path: str | Path) -> CompilerConfig:
         raise ValueError("configuration root must be a mapping")
 
     config = CompilerConfig.model_validate(data)
-    if not config.input.path.is_absolute():
+    if config.input.path and not config.input.path.is_absolute():
         config.input.path = config_path.parent / config.input.path
     if not config.output.path.is_absolute():
         config.output.path = config_path.parent / config.output.path

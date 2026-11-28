@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from thesaurus.types import FormType, RelationType, Status
+from thesaurus.types import FormType, LinkSourceType, RelationType, Status
 
 
 class Provenance(BaseModel):
@@ -82,6 +84,7 @@ class Form(BaseModel):
     type: FormType
     text: str
     normalized: str
+    evidence: str | None = None
     scores: Scores = Field(default_factory=Scores)
     provenance: Provenance
     status: Status = Status.PROPOSED
@@ -110,6 +113,18 @@ class Relation(BaseModel):
     status: Status = Status.PROPOSED
 
 
+class Link(BaseModel):
+    """A weighted link from a field or form to a concept."""
+
+    id: str
+    source_type: LinkSourceType
+    source_id: str
+    target_id: str
+    weight: float = Field(default=1.0, ge=0.0)
+    provenance: Provenance
+    status: Status = Status.PROPOSED
+
+
 class View(BaseModel):
     """A named projection over the artifact."""
 
@@ -123,9 +138,21 @@ class View(BaseModel):
     weights: dict[str, float] = Field(default_factory=dict)
 
 
+class Bundle(BaseModel):
+    """A document with its fields, forms, and graph neighborhood."""
+
+    document: Document
+    fields: list[FieldRecord] = Field(default_factory=list)
+    forms: list[Form] = Field(default_factory=list)
+    concepts: list[Concept] = Field(default_factory=list)
+    relations: list[Relation] = Field(default_factory=list)
+    links: list[Link] = Field(default_factory=list)
+
+
 class AuditEvent(BaseModel):
     """A traceable event emitted during compilation or review."""
 
+    id: str = Field(default_factory=lambda: f"audit-{uuid.uuid4().hex[:12]}")
     event: str
     target_id: str
     timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
@@ -179,3 +206,37 @@ class Manifest(BaseModel):
     config: dict[str, Any]
     counts: dict[str, int] = Field(default_factory=dict)
     files: list[FileEntry] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+
+class BuildProgress(BaseModel):
+    """Progress event emitted by the compiler."""
+
+    phase: str
+    progress: float = Field(ge=0.0, le=1.0)
+    message: str = ""
+    counts: dict[str, int] = Field(default_factory=dict)
+
+
+class BuildResult(BaseModel):
+    """Outcome of a compiler run."""
+
+    artifact_id: str
+    path: Path
+    manifest: Manifest
+    counts: dict[str, int]
+    warnings: list[str] = Field(default_factory=list)
+    started_at: datetime
+    finished_at: datetime
+    duration_ms: int
+
+
+class ServerInfo(BaseModel):
+    """A running Artifact API instance."""
+
+    server_id: str
+    url: str
+    root: str
+    port: int
+    artifacts: list[str] = Field(default_factory=list)
+    started_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

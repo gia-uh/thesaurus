@@ -3,75 +3,299 @@
 Thesaurus is an offline compiler that turns arbitrary corpora into multilingual
 lexical search artifacts.
 
-LLMs and embeddings are used only at build time. The resulting artifact is
+LLMs and embeddings are used **only at build time**. The artifact is
 self-contained: a lexical search runtime can load it without models, embeddings,
 or network access.
 
-## Pipeline
-
 ```text
-JSON / JSONL / CSV
-        |
-        v
-  input adapter ---> canonical Record
-        |
-        v
-    compiler
-      - translate source fields
-      - generate candidates per language
-      - filter by similarity threshold
-      - select with a Pareto front
-      - build concepts and relations
-      - write a layered artifact
-        |
-        v
-    artifact/
-      manifest.json
-      documents.jsonl
-      fields.jsonl
-      forms.jsonl
-      concepts.jsonl
-      relations.jsonl
-      views.json
-      audit.jsonl
+corpus + config ──► compiler ──► artifact/ ──► Artifact API
+                     (LLM,                         (read-only,
+                      embeddings)                   no models)
 ```
 
-The artifact is the source of truth. A read-only REST API can mount it, but
-consumers can also read the JSON/JSONL files directly.
+The compiler is the product; the artifact is the contract. The project has two
+separate HTTP planes:
 
-## Status
+| Plane | Purpose | Writes | Default |
+|---|---|---|---|
+| **Build API** | Run compilation jobs | Yes | `:8001` |
+| **Artifact API** | Serve mounted artifacts | No | `:8000` |
 
-Early scaffold:
-
-- [x] Execution configuration
-- [x] Canonical record model
-- [x] JSON/JSONL adapter
-- [x] CSV adapter
-- [x] Adapter registry
-- [ ] Generation and selection pipeline
-- [ ] Graph layer
-- [ ] Artifact writer
-- [ ] Read-only API
+They are different FastAPI applications with different routes, auth, and
+lifecycle. The Build API never proxies artifact routes. The Artifact API never
+runs the compiler.
 
 ## Install
 
 ```bash
-uv sync
+uv sync                 # compiler + CLI + Python reader
+uv sync --extra api     # Build API and Artifact API
 ```
 
-For the optional API:
+Requires Python 3.12+.
+
+## Compile an artifact
 
 ```bash
-uv sync --extra api
+uv run thesaurus build --config config.example.yaml
 ```
 
-## Inspect a corpus
+The default config reads `examples/corpus.jsonl` and writes `artifact/`:
+
+```yaml
+languages:
+  source: es
+  targets: [en]
+
+models:
+  llm: gpt-4.1-mini
+  embedding: text-embedding-3-small
+  api_key_env: API_KEY
+```
+
+API keys are read from the environment named by `models.api_key_env`. They are
+never written to the artifact.
+
+CLI flags override the config:
 
 ```bash
-uv run thesaurus inspect --config config.example.yaml --limit 5
+uv run thesaurus build \
+  --config config.yaml \
+  --output ./artifacts/feria-2026 \
+  --artifact-id feria-2026 \
+  --overwrite
 ```
+
+`--serve` builds and then starts the Artifact API for the new artifact:
+
+```bash
+uv run thesaurus build --config config.yaml --serve --port 8000
+```
+
+## Compile from Python
+
+```python
+import asyncio
+
+from thesaurus import Compiler, load_config
+
+config = load_config("config.yaml")
+result = asyncio.run(Compiler(config).build())
+
+print(result.artifact_id, result.path, result.counts)
+```
+
+For records already in memory:
+
+```python
+from thesaurus import compile_records
+
+# records: list[thesaurus.models.Record]
+result = asyncio.run(compile_records(records, config))
+```
+
+`Compiler` accepts optional `generator`, `translator`, and `embedder` objects
+implementing the protocols in `thesaurus.compiler.services`; this is how the
+test suite runs without network access.
+
+## Use the reader from Python
+
+```python
+from thesaurus import Artifact
+
+artifact = Artifact.open("./artifacts/feria-2026")
+
+artifact.manifest
+artifact.documents.get("doc-3")
+artifact.fields.filter(document_id="doc-3")
+artifact.forms.filter(language="en", type="query")
+artifact.concepts.get("concept-robotics")
+artifact.relations.filter(source_id="concept-robotics")
+artifact.views.get("lang-en")
+
+bundle = artifact.bundle("doc-3", include={"fields", "forms", "concepts"})
+```
+
+Collections are lazy and indexed by id on first access. The reader never writes
+to the artifact directory.
+
+## Serve artifacts
+
+```bash
+uv run thesaurus artifact-api --scan ./artifacts --port 8000
+# or mount explicit directories
+uv run thesaurus artifact-api \
+  --artifact ./artifacts/feria-2026 \
+  --artifact ./artifacts/feria-2025 \
+  --port 8000
+```
+
+Main endpoints:
+
+| Endpoint | Returns |
+|---|---|
+| `GET /artifacts` | Mounted artifacts |
+| `GET /artifacts/{id}` | Manifest |
+| `GET /artifacts/{id}/documents` | Documents |
+| `GET /artifacts/{id}/documents/{doc_id}` | One document |
+| `GET /artifacts/{id}/documents/{doc_id}/bundle` | Document + fields + forms + concepts + relations |
+| `GET /artifacts/{id}/fields` | Fields |
+| `GET /artifacts/{id}/forms` | Generated forms |
+| `GET /artifacts/{id}/concepts` | Concepts |
+| `GET /artifacts/{id}/relations` | Concept relations |
+| `GET /artifacts/{id}/links` | Field/form → concept links |
+| `GET /artifacts/{id}/views` | Views |
+| `GET /artifacts/{id}/export` | ZIP of the artifact |
+
+Listings support filters, pagination, sorting, and nested grouping:
+
+```bash
+curl 'http://127.0.0.1:8000/artifacts/feria-2026/forms?language=en&type=query&limit=20'
+curl 'http://127.0.0.1:8000/artifacts/feria-2026/forms?group_by=language,type'
+```
+
+```json
+{
+  "data": {
+    "es": {"paraphrase": ["..."], "query": ["..."]},
+    "en": {"paraphrase": ["..."], "query": ["..."]}
+  },
+  "meta": {"group_by": ["language", "type"], "count": 42}
+}
+```
+
+Set `THESAURUS_ARTIFACT_TOKEN` to require `Authorization: Bearer <token>` or
+`X-API-Key: <token>`. Send `SIGHUP` to rescan mounts without a restart.
+
+## Build over HTTP
+
+```bash
+export THESAURUS_BUILD_TOKEN="change-me"
+uv run thesaurus build-api --output ./artifacts --port 8001
+```
+
+The Build API refuses to start without a token.
+
+```bash
+curl -X POST http://127.0.0.1:8001/builds \
+  -H "Authorization: Bearer $THESAURUS_BUILD_TOKEN" \
+  -F config=@config.yaml \
+  -F corpus=@examples/corpus.jsonl \
+  -F artifact_id=feria-2026 \
+  -F serve=true
+```
+
+Returns a job immediately:
+
+```json
+{
+  "data": {
+    "build_id": "bld-01J...",
+    "status": "queued",
+    "links": {"self": "/builds/bld-01J...", "events": "/builds/bld-01J.../events"}
+  }
+}
+```
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /builds` | Start a build |
+| `GET /builds` | List jobs |
+| `GET /builds/{id}` | Status, phase, progress, counts |
+| `GET /builds/{id}/events` | Server-sent progress events |
+| `GET /builds/{id}/result` | Artifact id, path, manifest, counts |
+| `POST /builds/{id}/cancel` | Cancel a queued or running build |
+| `DELETE /builds/{id}` | Remove the job and its uploads |
+| `POST /servers` | Start an Artifact API for a directory |
+| `GET /servers` | List managed Artifact APIs |
+| `DELETE /servers/{id}` | Stop a managed Artifact API |
+
+`serve=true` asks the Build API to launch an Artifact API for the output root
+and return its URL. This is an in-process convenience for local use. In
+production, run the Artifact API separately and point both services at the same
+shared directory.
+
+The handoff is the filesystem:
+
+```text
+Build API writes {output_root}/{artifact_id}/
+Artifact API mounts {output_root}/
+Clients cross only artifact_id.
+```
+
+## Artifact layout
+
+```text
+artifact/
+  manifest.json     # format version, languages, models, counts, file hashes
+  documents.jsonl   # original documents and fields
+  fields.jsonl      # canonical fields + translated variants
+  forms.jsonl       # paraphrases, queries, terms, answers
+  concepts.jsonl    # reusable concepts with labels per language
+  relations.jsonl   # typed concept relations
+  links.jsonl       # field/form → concept links
+  views.json        # named projections
+  audit.jsonl       # build events
+```
+
+The artifact is the source of truth. The reader and the Artifact API add no
+state and no data.
+
+## How generation works
+
+1. The adapter reads JSON, JSONL, or CSV into canonical `Record` objects.
+2. Documents and fields are preserved; every field is a generation unit.
+3. The source field is translated per target language (default strategy).
+4. One structured LLM call per field and language produces candidates:
+   paraphrases, queries, key terms, a short answer, concepts, and relations.
+5. Candidates are embedded, filtered by a per-type threshold, reduced to a
+   Pareto front, and selected with greedy max-min diversity.
+6. Concepts are merged, relations deduplicated, and fields/forms linked.
+7. Views, audit events, and the layered artifact are written atomically.
+
+Translation strategies:
+
+- `translate_source` (default): translate the field, then generate per language.
+- `translate_candidates`: generate in the source language, translate candidates.
+- `select_then_translate`: select in the source language, translate selected forms.
+
+Context modes: `field`, `document`, `auto` (default). `auto` uses the full
+document when it fits; otherwise an extractive summary plus relevant sibling
+fields and metadata.
 
 ## Configuration
 
-See `config.example.yaml`. API keys are read from the environment and are never
-written to the artifact.
+See [`config.example.yaml`](config.example.yaml). Semantic layers (concepts,
+relations, views) are artifact data, not configuration.
+
+## Development
+
+```bash
+uv sync --extra api
+uv run pytest -q
+uv run ruff check .
+```
+
+The test suite uses deterministic generator, translator, and embedder doubles;
+no network or model credentials are required.
+
+## Status
+
+MVP base implemented:
+
+- [x] Execution configuration and validation
+- [x] JSON/JSONL and CSV adapters with a registry
+- [x] Field-level translation and candidate generation
+- [x] Thresholds, Pareto front, and greedy max-min selection
+- [x] Concepts, relations, links, views, and audit
+- [x] Atomic layered artifact writer
+- [x] Python artifact reader
+- [x] Build API with jobs, progress, cancellation, and server lifecycle
+- [x] Read-only Artifact API with filtering, grouping, bundles, and export
+- [x] CLI: `build`, `build-api`, `artifact-api`, `inspect`
+
+Not in the MVP: search/ranking at runtime, review UI, incremental builds,
+cross-artifact joins, persistent job storage, and artifact publication across
+hosts.
+
+See [`docs/spec.md`](docs/spec.md) for the consolidated design.

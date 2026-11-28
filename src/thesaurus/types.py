@@ -70,3 +70,20 @@ class TranslationStrategy(StrEnum):
     TRANSLATE_SOURCE = "translate_source"
     TRANSLATE_CANDIDATES = "translate_candidates"
     SELECT_THEN_TRANSLATE = "select_then_translate"
+
+
+class BuildStatus(StrEnum):
+    """Lifecycle of a build job."""
+
+    QUEUED = "queued"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class LinkSourceType(StrEnum):
+    """Kind of record a concept link originates from."""
+
+    FIELD = "field"
+    FORM = "form"

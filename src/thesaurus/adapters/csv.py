@@ -38,6 +38,8 @@ class CsvAdapter(InputAdapter):
 
         fields: dict[str, str] = {}
         translations: dict[str, dict[str, str]] = {}
+        metadata: dict[str, str] = {}
+        metadata_paths = set(cfg.metadata_paths)
 
         for column, value in original.items():
             if column in {cfg.id_path, cfg.language_path}:
@@ -51,6 +53,9 @@ class CsvAdapter(InputAdapter):
                 translations.setdefault(lang, {})[base] = value
                 continue
 
+            if matches(column, metadata_paths):
+                metadata[column] = value
+                continue
             if cfg.field_paths and not matches(column, set(cfg.field_paths)):
                 continue
             if matches(column, set(cfg.exclude_paths)):
@@ -62,7 +67,7 @@ class CsvAdapter(InputAdapter):
             language=language or config.languages.source,
             fields=fields,
             translations=translations,
-            metadata={},
+            metadata=metadata,
             source=original if cfg.keep_source else None,
         )
 

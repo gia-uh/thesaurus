@@ -1,0 +1,315 @@
+# Thesaurus — MVP specification
+
+## 1. Scope
+
+Thesaurus compiles an arbitrary corpus into a self-contained, multilingual
+lexical artifact. Construction may call LLMs and embedding models; consumption
+must not.
+
+The project delivers two separate planes:
+
+1. **Generation plane** — turns corpus + configuration into an artifact.
+2. **Serving plane** — exposes one or more artifacts read-only.
+
+A Python reader library and a CLI are additional surfaces over the generation
+plane. The serving plane is HTTP-only, although it is implemented on top of the
+same Python reader.
+
+### Non-goals for the MVP
+
+- Runtime search, ranking, spell correction, or query understanding.
+- A review UI or write endpoints on served artifacts.
+- Chunking: the generation unit is an existing field.
+- Per-field-type generation recipes. A field path is an optional hint, not a
+  type taxonomy.
+- Cross-artifact joins or a shared concept space across artifacts.
+- Incremental or resumable builds.
+- Persistent build jobs across restarts.
+- Model execution at runtime.
+
+## 2. Surfaces
+
+| Capability | CLI | Python | Build API | Artifact API |
+|---|---|---|---|---|
+| Compile artifact | `thesaurus build` | `Compiler.build()` | `POST /builds` | — |
+| Read artifact | — | `Artifact` | — | `GET /artifacts/...` |
+| Launch artifact server | `build --serve`, `artifact-api` | — | `serve: true`, `POST /servers` | — |
+
+The Build API and Artifact API are distinct FastAPI applications. They share the
+artifact contract and the compiler/reader code, not routes, ports, tokens, or
+process lifecycle.
+
+## 3. Artifact contract
+
+An artifact is a directory identified by `artifact_id`:
+
+```text
+{artifact_id}/
+  manifest.json
+  documents.jsonl
+  fields.jsonl
+  forms.jsonl
+  concepts.jsonl
+  relations.jsonl
+  links.jsonl
+  views.json
+  audit.jsonl
+```
+
+### Manifest
+
+`manifest.json` records:
+
+- `format_version` (`1.0`)
+- `artifact_id`, `created_at`
+- source file name, input format, adapter, record count
+- source, target, and produced languages
+- LLM and embedding model names
+- the resolved execution configuration without local file paths
+- collection counts
+- file names, SHA-256 hashes, and record counts
+- non-fatal build warnings
+
+The manifest is the only required entry point. Readers discover collections from
+it in future versions; the current reader uses the fixed layout.
+
+### Documents
+
+Original records are preserved. A document carries its id, source language,
+fields, provided translations, metadata, and optional source payload.
+
+### Fields
+
+One `FieldRecord` per `(document, path)`:
+
+- stable id `field-{hash}`
+- document id and path
+- original text and source language
+- translated variants keyed by language
+
+Field text is never replaced by a translation. Translations live in
+`translations` with their own provenance and review status.
+
+### Forms
+
+Generated retrieval forms are separate from fields:
+
+- `paraphrase`, `query`, `term`, `answer`
+- language, text, normalized text
+- optional evidence (the source form when translated)
+- semantic similarity, diversity, threshold, and rank
+- provenance and status
+
+Form ids are content-addressed from field, language, type, and normalized text,
+so identical builds produce identical ids.
+
+### Concepts, relations, and links
+
+- `Concept`: id, labels per language, optional definition, provenance, status.
+- `Relation`: typed edge between concepts (`equivalent`, `paraphrase`,
+  `abbreviation`, `broader`, `narrower`, `related`), weight, context.
+- `Link`: weighted edge from a field or form to a concept.
+
+Concepts are deduplicated per language by normalized label. Model-declared
+relations are merged with co-occurrence relations; duplicate edges keep the
+highest weight.
+
+### Views and audit
+
+Views are named projections over languages, field paths, form types, relation
+types, statuses, and graph depth. The MVP emits `default`, `approved`, and one
+`lang-{code}` view per produced language.
+
+Audit events record build start, corpus load, selection counts, graph counts, and
+build completion.
+
+## 4. Compilation pipeline
+
+### 4.1 Ingestion
+
+Adapters implement one method:
+
+```python
+def read(self, config: CompilerConfig) -> Iterator[Record]
+```
+
+- JSON: one object, an array of objects, or an object per line.
+- JSONL: one object per line.
+- CSV: one row per document; `title__en` columns become translations.
+
+Nested JSON is flattened into dotted paths. Arrays are indexed, joined, or
+first-only depending on `input.array_mode`. Reserved paths (id, language,
+translations, metadata) never become fields. Non-string leaves become metadata.
+
+### 4.2 Materialization
+
+Every record becomes a document and one field per non-empty path. Empty fields
+are skipped with a warning. Duplicate document ids abort the build. Input order
+is normalized by document id for deterministic output.
+
+### 4.3 Translation
+
+Strategies:
+
+| Strategy | Pipeline |
+|---|---|
+| `translate_source` (default) | Translate each source field into every target language, then generate per language. |
+| `translate_candidates` | Generate in the source language, translate candidate strings, select per language. |
+| `select_then_translate` | Select in the source language, translate selected forms. |
+
+Provided translations are reused and marked with provenance `provided`. Failed
+translations produce warnings and skip that language for the field; they do not
+abort the build.
+
+Glossaries are optional YAML mappings from source term to per-language
+translations. `translation.preserve` lists terms the model must not translate.
+
+### 4.4 Context
+
+`context.mode` controls what accompanies the field:
+
+- `field`: field text only.
+- `document`: full document, truncated to `context.max_tokens * 4` characters.
+- `auto`: full document when it fits; otherwise an extractive summary, sibling
+  fields with lexical overlap, metadata, and the optional field id hint.
+
+Context assembly is deterministic. No extra model call is made to summarize.
+
+### 4.5 Generation
+
+One structured LLM call per field and language requests:
+
+- paraphrases
+- realistic search queries
+- key terms
+- one short answer
+- concepts mentioned in the field
+- typed relations between those concepts
+
+The prompt forbids invented facts, dates, prices, and names. Output is cleaned,
+deduplicated, length-capped, and never allowed to replace the source field.
+
+### 4.6 Selection
+
+All candidates for a field/language are embedded in one batch against the field
+text.
+
+- **Paraphrases and queries** use the configured threshold:
+  - `relative`: a percentile of the candidate similarity distribution.
+  - `absolute`: a fixed cosine cutoff.
+  - `adaptive`: start at `absolute`, lower by `step` toward `floor` until enough
+    candidates survive.
+- The surviving candidates form a Pareto front on `(similarity, novelty)`,
+  where novelty is the distance to the nearest other candidate.
+- A greedy max-min rule picks the final forms, balancing similarity and
+  diversity. If the front is smaller than the requested count, the next most
+  relevant candidates fill the remainder.
+- **Terms and answers** use relevance ranking, deduplicated by normalized text.
+- Per-type counts come from `forms.*`; zero disables a type.
+
+Embedding failures are warnings: scoring falls back to zero vectors, preserving
+generation order instead of aborting the build.
+
+### 4.7 Graph
+
+Concept mentions from every generated field are merged by `(language, normalized
+label)`. Relations declared by the model are mapped to concept ids; invalid or
+self edges are dropped. Concepts co-occurring in a field receive a `related`
+edge weighted by co-occurrence count. Term forms whose normalized text equals a
+concept label are linked to that concept.
+
+### 4.8 Writing
+
+The artifact is written to a temporary sibling directory, hashed, and renamed
+into place. A non-empty target is refused unless `output.overwrite` is true.
+Failures leave no partial artifact. Collections are sorted by id.
+
+## 5. Serving
+
+### Artifact reader
+
+`Artifact.open(path)` loads the manifest eagerly and each collection on first
+access. Collections offer `all`, `get`, `filter`, `where`, and `by`. `bundle`
+returns a document with its fields, forms, links, concepts, and relations.
+
+The reader is the implementation shared by Python consumers and the Artifact API.
+It never writes.
+
+### Artifact API
+
+- Mounts one or several artifact directories.
+- Exposes manifests, collections, single records, bundles, and ZIP export.
+- Supports filters by model field, pagination, sorting, and nested `group_by`.
+- Returns `{data, meta}` for success and `{error: {code, message}}` for errors.
+- Optional bearer token or `X-API-Key`.
+- `SIGHUP` rescans mounts; there is no reload write endpoint.
+- Duplicate artifact ids from different directories are rejected.
+
+### Build API
+
+- Accepts multipart config + corpus uploads.
+- Resolves the artifact id and output path under one root.
+- Runs jobs in the background with progress, SSE events, cancellation, and
+  result metadata.
+- Stores jobs in memory; artifacts are the durable output.
+- Can launch and stop Artifact API instances in-process. The launched app is a
+  separate FastAPI application on its own port and token.
+- Only allows server roots under the configured output root.
+
+## 6. Handoff and deployment
+
+The filesystem is the contract:
+
+```text
+Build API → {output_root}/{artifact_id}/
+Artifact API → mounts {output_root}/
+Client → artifact_id from Build API, then queries Artifact API
+```
+
+Local development can run both processes against one directory. Production
+should run them on separate hosts with a shared volume or a publication step
+(copy, object storage, OCI layer). Publication is outside the MVP.
+
+Recommended production posture:
+
+- Artifact API has no model credentials and no write permissions.
+- Build API is private and has model credentials; starting it without a token is rejected.
+- Artifact API is replicated and read-only; builds do not affect its uptime.
+- `serve: true` is disabled in production; Artifact APIs are deployed separately.
+
+## 7. Failure behavior
+
+| Failure | Behavior |
+|---|---|
+| Empty corpus | Build fails before writing. |
+| Duplicate document ids | Build fails before writing. |
+| Translation failure for one field/language | Warning; that variant is skipped. |
+| Generation failure for one field/language | Warning; no forms for that variant. |
+| Embedding failure | Warning; zero-vector fallback. |
+| Non-empty output without overwrite | `FileExistsError`; no artifact changes. |
+| Cancelled build | `cancelled` status; temporary files cleaned by the writer. |
+| Artifact API cannot start from a build | Build succeeds with a warning; no URL. |
+| Missing artifact/collection/record | HTTP 404 with an error envelope. |
+| Build API started without a token | Startup fails with a configuration error. |
+| Invalid filter/sort/group | HTTP 400 with an error envelope. |
+
+## 8. MVP plan
+
+Implemented:
+
+1. Configuration, canonical models, and adapters.
+2. Compiler core with translation, generation, context, selection, and graph.
+3. Atomic writer and lazy reader.
+4. CLI generation and inspection.
+5. Build API with jobs and Artifact API lifecycle.
+6. Artifact API with filtering, grouping, bundles, auth, and export.
+7. Deterministic test suite for all layers.
+
+Deferred:
+
+1. Experiments with prompt variants, models, and selection parameters.
+2. Review workflow and approved-status promotion.
+3. Incremental builds and content-addressed reuse.
+4. Persistent jobs and artifact publication across hosts.
+5. Cross-artifact concept alignment.
+6. Runtime search client.
