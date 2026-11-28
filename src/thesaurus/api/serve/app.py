@@ -149,18 +149,7 @@ def create_serve_app(
             },
         )
 
-    @router.get("/artifacts/{artifact_id}/{collection_name}/{record_id}")
-    def get_record(
-        artifact_id: str, collection_name: str, record_id: str
-    ) -> dict[str, Any]:
-        artifact = _artifact(store, artifact_id)
-        collection = _collection(artifact, collection_name)
-        record = collection.get(record_id)
-        if record is None:
-            return error(404, "record_not_found", f"{collection_name}/{record_id} not found")
-        return envelope(dump(record))
-
-    @router.get("/artifacts/{artifact_id}/documents/{document_id}/bundle")
+    @router.get("/artifacts/{artifact_id}/documents/{document_id:path}/bundle")
     def get_bundle(
         artifact_id: str, document_id: str, include: str | None = None
     ) -> dict[str, Any]:
@@ -175,6 +164,17 @@ def create_serve_app(
         if bundle is None:
             return error(404, "document_not_found", f"document {document_id} not found")
         return envelope(dump(bundle))
+
+    @router.get("/artifacts/{artifact_id}/{collection_name}/{record_id:path}")
+    def get_record(
+        artifact_id: str, collection_name: str, record_id: str
+    ) -> dict[str, Any]:
+        artifact = _artifact(store, artifact_id)
+        collection = _collection(artifact, collection_name)
+        record = collection.get(record_id)
+        if record is None:
+            return error(404, "record_not_found", f"{collection_name}/{record_id} not found")
+        return envelope(dump(record))
 
     app.include_router(router)
     return app

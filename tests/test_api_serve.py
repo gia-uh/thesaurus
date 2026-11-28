@@ -129,6 +129,22 @@ def test_auth(artifact_path: Path) -> None:
     )
 
 
+async def test_document_ids_with_slashes(tmp_path: Path) -> None:
+    result, _, _, _ = await compile_fixture(
+        tmp_path,
+        [Record(id="folder/doc-1", language="es", fields={"title": "Hola"})],
+    )
+    client = TestClient(create_serve_app(root=result.path.parent))
+
+    document = client.get("/artifacts/artifact/documents/folder/doc-1")
+    assert document.status_code == 200
+    assert document.json()["data"]["id"] == "folder/doc-1"
+
+    bundle = client.get("/artifacts/artifact/documents/folder/doc-1/bundle")
+    assert bundle.status_code == 200
+    assert bundle.json()["data"]["document"]["id"] == "folder/doc-1"
+
+
 async def test_multiple_artifacts_and_reload(tmp_path: Path) -> None:
     from tests.fakes import FakeEmbedder, FakeGenerator, FakeTranslator, build_config
     from thesaurus.api.serve.store import ArtifactStore
