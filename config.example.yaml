@@ -1,0 +1,77 @@
+version: 1
+
+input:
+  path: examples/corpus.jsonl
+  format: auto
+  encoding: utf-8
+  id_path: id
+  language_path: language
+  translations_path: translations
+  metadata_paths: []
+  field_paths: []
+  exclude_paths: []
+  array_mode: index
+  keep_source: false
+  csv:
+    delimiter: ","
+    translation_suffix: "__{lang}"
+
+languages:
+  source: es
+  targets: [en]
+
+models:
+  llm: gpt-4.1-mini
+  embedding: text-embedding-3-small
+  base_url: null
+  api_key_env: API_KEY
+  embedding_batch_tokens: 8000
+
+context:
+  mode: auto
+  max_tokens: 4096
+  include_field_id: true
+
+forms:
+  paraphrases: 3
+  queries: 3
+  terms: 5
+  answer: 1
+
+generation:
+  candidate_multiplier: 3
+  temperature: 0.7
+  max_concurrency: 4
+  retries: 2
+  max_field_chars: 8000
+
+selection:
+  strategy: pareto
+  diversity: between_candidates
+  thresholds:
+    paraphrases:
+      mode: relative
+      percentile: 0.5
+      absolute: 0.85
+      floor: 0.60
+      step: 0.05
+    queries:
+      mode: relative
+      percentile: 0.5
+      absolute: 0.75
+      floor: 0.55
+      step: 0.05
+    terms: null
+    answer: null
+
+translation:
+  strategy: translate_source
+  glossary: null
+  preserve: []
+
+output:
+  path: artifact
+  layout: layered
+  compression: none
+
+seed: 42
