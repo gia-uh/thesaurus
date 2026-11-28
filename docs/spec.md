@@ -162,7 +162,14 @@ translations produce warnings and skip that language for the field; they do not
 abort the build.
 
 Glossaries are optional YAML mappings from source term to per-language
-translations. `translation.preserve` lists terms the model must not translate.
+translations:
+
+```yaml
+robótica:
+  en: robotics
+```
+
+`translation.preserve` lists terms the model must not translate.
 
 ### 4.4 Context
 

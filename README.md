@@ -268,6 +268,21 @@ fields and metadata.
 See [`config.example.yaml`](config.example.yaml). Semantic layers (concepts,
 relations, views) are artifact data, not configuration.
 
+An optional glossary is a YAML mapping from a source term to its translations:
+
+```yaml
+# glossary.yaml
+robótica:
+  en: robotics
+  fr: robotique
+```
+
+```yaml
+translation:
+  glossary: glossary.yaml
+  preserve: [SKU, "Model X"]
+```
+
 ## Development
 
 ```bash
