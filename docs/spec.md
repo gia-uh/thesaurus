@@ -276,13 +276,15 @@ Failures leave no partial artifact. Collections are sorted by id.
 access. Collections offer `all`, `get`, `filter`, `where`, and `by`. `bundle`
 returns a document with its fields, forms, links, concepts, and relations.
 
-The reader is the implementation shared by Python consumers and the Artifact API.
-It never writes.
+`Artifact.open` accepts a directory or a portable tar.gz bundle. Bundles are
+extracted to a temporary directory that is removed by `close()` or the context
+manager. The reader is the implementation shared by Python consumers and the
+Artifact API. It never writes to the artifact.
 
 ### Artifact API
 
 - Mounts one or several artifact directories.
-- Exposes manifests, collections, single records, bundles, and ZIP export.
+- Exposes manifests, collections, single records, bundles, and tar.gz export.
 - Supports filters by model field, pagination, sorting, and nested `group_by`.
 - Returns `{data, meta}` for success and `{error: {code, message}}` for errors.
 - Optional bearer token or `X-API-Key`.
@@ -303,7 +305,7 @@ It never writes.
 
 ## 6. Handoff and deployment
 
-The filesystem is the contract:
+The artifact is the portable unit. Co-located processes can share one directory:
 
 ```text
 Build API → {output_root}/{artifact_id}/
@@ -311,9 +313,23 @@ Artifact API → mounts {output_root}/
 Client → artifact_id from Build API, then queries Artifact API
 ```
 
-Local development can run both processes against one directory. Production
-should run them on separate hosts with a shared volume or a publication step
-(copy, object storage, OCI layer). Publication is outside the MVP.
+For another host, the artifact travels as a tar.gz bundle:
+
+```text
+thesaurus export --artifact DIR --output artifact.tar.gz
+copy artifact.tar.gz
+thesaurus extract --bundle artifact.tar.gz --output DIR
+thesaurus artifact-api --artifact DIR
+```
+
+`Artifact.open("artifact.tar.gz")` reads a bundle directly when no persistent
+extraction is needed. Bundles include the manifest and collections at the
+archive root, are validated on export and extract, and reject unsafe member
+paths. The target directory for extraction is always explicit.
+
+There is no registry, object storage, or publication service in the MVP. The
+tar.gz file is the transport; the extracted directory is what the Artifact API
+mounts.
 
 Recommended production posture:
 
@@ -338,6 +354,8 @@ Recommended production posture:
 | Build API started without a token | Startup fails with a configuration error. |
 | Invalid filter/sort/group | HTTP 400 with an error envelope. |
 | Unknown search mode, view, or negative limit | `ValueError`/`KeyError` from `SearchClient`. |
+| Invalid or unsafe artifact bundle | `ValueError`; extraction target is left untouched. |
+| Non-empty extraction target without overwrite | `FileExistsError`. |
 
 ## 8. Runtime search
 
@@ -401,13 +419,13 @@ Implemented:
 8. Artifact validation with hashes, counts, ids, and foreign keys.
 9. Incremental content-addressed cache for translations, generation, and
    embeddings.
-10. Deterministic test suite for all layers.
+10. Portable tar.gz artifact bundles with direct reading, explicit extraction
+    targets, and validation.
+11. Deterministic test suite for all layers.
 
 Deferred:
 
 1. Experiments with prompt variants, models, and selection parameters.
 2. Review workflow and approved-status promotion.
-3. Incremental builds and content-addressed reuse.
-4. Persistent jobs and artifact publication across hosts.
-5. Cross-artifact concept alignment.
-6. Runtime search evaluation and a dedicated search HTTP service.
+3. Cross-artifact concept alignment.
+4. Runtime search evaluation and a dedicated search HTTP service.

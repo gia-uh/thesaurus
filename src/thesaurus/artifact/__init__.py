@@ -1,5 +1,6 @@
-"""Artifact writing, reading, and validation."""
+"""Artifact writing, reading, validation, and portable bundles."""
 
+from thesaurus.artifact.bundle import bundle_bytes, export_bundle, extract_bundle
 from thesaurus.artifact.reader import Artifact, Collection
 from thesaurus.artifact.validate import (
     ValidationIssue,
@@ -13,6 +14,9 @@ __all__ = [
     "Collection",
     "ValidationIssue",
     "ValidationReport",
+    "bundle_bytes",
+    "export_bundle",
+    "extract_bundle",
     "validate_artifact",
     "write_artifact",
 ]

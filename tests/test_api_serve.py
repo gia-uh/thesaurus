@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import io
-import zipfile
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -110,9 +110,9 @@ def test_bundle_and_export(artifact_path: Path) -> None:
 
     response = client.get("/artifacts/artifact/export")
     assert response.status_code == 200
-    assert response.headers["content-type"] == "application/zip"
-    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
-        names = set(archive.namelist())
+    assert response.headers["content-type"] == "application/gzip"
+    with tarfile.open(fileobj=io.BytesIO(response.content), mode="r:gz") as archive:
+        names = set(archive.getnames())
     assert {"manifest.json", "documents.jsonl", "forms.jsonl"} <= names
 
 

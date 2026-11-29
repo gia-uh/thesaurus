@@ -35,6 +35,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     validate.add_argument("--artifact", required=True, help="Artifact directory.")
     validate.add_argument("--json", action="store_true", help="Print the full report.")
 
+    export = subparsers.add_parser(
+        "export",
+        help="Export an artifact as a portable tar.gz bundle.",
+    )
+    export.add_argument("--artifact", required=True, help="Artifact directory.")
+    export.add_argument("--output", required=True, help="Bundle file to create.")
+    export.add_argument("--overwrite", action="store_true")
+    export.add_argument("--no-validate", action="store_true")
+
+    extract = subparsers.add_parser(
+        "extract",
+        help="Extract an artifact bundle into a directory.",
+    )
+    extract.add_argument("--bundle", required=True, help="Artifact tar.gz bundle.")
+    extract.add_argument(
+        "--output", required=True, help="Directory where the artifact will be created."
+    )
+    extract.add_argument("--overwrite", action="store_true")
+    extract.add_argument("--no-validate", action="store_true")
+
     build = subparsers.add_parser("build", help="Compile a corpus into an artifact.")
     build.add_argument("--config", required=True, help="Path to the execution config.")
     build.add_argument("--output", help="Override the artifact directory.")
@@ -105,6 +125,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _inspect(args)
     if args.command == "validate":
         return _validate(args)
+    if args.command == "export":
+        return _export(args)
+    if args.command == "extract":
+        return _extract(args)
     if args.command == "build":
         return _build(args)
     if args.command == "build-api":
@@ -146,6 +170,50 @@ def _validate(args: argparse.Namespace) -> int:
         for issue in report.issues:
             print(f"[{issue.level}] {issue.code}: {issue.message}")
     return 0 if report.valid else 1
+
+
+def _export(args: argparse.Namespace) -> int:
+    from thesaurus.artifact.bundle import export_bundle
+
+    try:
+        path = export_bundle(
+            args.artifact,
+            args.output,
+            overwrite=args.overwrite,
+            validate=not args.no_validate,
+        )
+    except Exception as exc:  # noqa: BLE001 - CLI boundary
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(
+        json.dumps(
+            {"bundle": str(path), "bytes": path.stat().st_size},
+            ensure_ascii=False,
+        )
+    )
+    return 0
+
+
+def _extract(args: argparse.Namespace) -> int:
+    from thesaurus.artifact.bundle import extract_bundle
+
+    try:
+        path = extract_bundle(
+            args.bundle,
+            args.output,
+            overwrite=args.overwrite,
+            validate=not args.no_validate,
+        )
+    except Exception as exc:  # noqa: BLE001 - CLI boundary
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(
+        json.dumps(
+            {"artifact": str(path)},
+            ensure_ascii=False,
+        )
+    )
+    return 0
 
 
 def _build(args: argparse.Namespace) -> int:

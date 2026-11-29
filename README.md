@@ -221,7 +221,7 @@ Main endpoints:
 | `GET /artifacts/{id}/relations` | Concept relations |
 | `GET /artifacts/{id}/links` | Field/form → concept links |
 | `GET /artifacts/{id}/views` | Views |
-| `GET /artifacts/{id}/export` | ZIP of the artifact |
+| `GET /artifacts/{id}/export` | tar.gz bundle of the artifact |
 
 Listings support filters, pagination, sorting, and nested grouping:
 
@@ -317,6 +317,45 @@ artifact/
 The artifact is the source of truth. The reader and the Artifact API add no
 state and no data.
 
+## Portable bundles
+
+An artifact directory is portable as-is. To move it between machines, export it
+as a tar.gz bundle, transfer the file, and extract it into the exact directory you
+want to use:
+
+```bash
+# Build into a chosen directory
+uv run thesaurus build --config config.yaml --output ./artifacts/feria-2026
+
+# Bundle it
+uv run thesaurus export --artifact ./artifacts/feria-2026 --output ./feria-2026.tar.gz
+
+# Extract into a chosen directory
+uv run thesaurus extract --bundle ./feria-2026.tar.gz --output ./deploy/feria-2026
+
+# Serve from the extracted path
+uv run thesaurus artifact-api --artifact ./deploy/feria-2026 --port 8000
+```
+
+The library reads a bundle directly, without an explicit extraction step:
+
+```python
+from thesaurus import Artifact
+
+with Artifact.open("./feria-2026.tar.gz") as artifact:
+    print(artifact.artifact_id)
+    artifact.forms.filter(language="es")
+
+Artifact.extract_bundle("./feria-2026.tar.gz", "./deploy/feria-2026")
+artifact = Artifact.open("./deploy/feria-2026")
+artifact.export_bundle("./backup.tar.gz")
+```
+
+Bundles are validated on export and extract, reject unsafe paths, and contain
+the artifact files at the archive root. There is no registry, object storage, or
+publication service: the tar.gz file is the transport and the extracted
+directory is what the Artifact API mounts.
+
 ## How generation works
 
 1. The adapter reads JSON, JSONL, or CSV into canonical `Record` objects.
@@ -382,16 +421,17 @@ MVP base implemented:
 - [x] Atomic layered artifact writer
 - [x] Python artifact reader
 - [x] Artifact validation with `thesaurus validate`
+- [x] Portable tar.gz bundles with `export`, `extract`, and direct library reads
 - [x] Incremental content-addressed build cache
 - [x] Lexical search runtime with fuzzy default, prefix, and exact modes
 - [x] Build API with jobs, progress, cancellation, and server lifecycle
 - [x] Read-only Artifact API with filtering, grouping, bundles, and export
-- [x] CLI: `build`, `build-api`, `artifact-api`, `inspect`, `validate`, `thesaurus-search`
+- [x] CLI: `build`, `build-api`, `artifact-api`, `inspect`, `validate`, `export`, `extract`, `thesaurus-search`
 
-Not in the MVP: a search HTTP service, review UI, incremental builds,
-cross-artifact joins, persistent job storage, and artifact publication across
-hosts. The Artifact API deliberately does not search; `thesaurus_search` is the
-runtime consumer.
+Not in the MVP: a search HTTP service, review UI, cross-artifact joins,
+persistent job storage, and automatic publication/registries. The portable
+artifact bundle is the supported transport. The Artifact API deliberately does
+not search; `thesaurus_search` is the runtime consumer.
 
 See [`docs/spec.md`](docs/spec.md) for the consolidated design.
 

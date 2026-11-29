@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import io
 import secrets
-import zipfile
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -15,6 +13,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from thesaurus.api.common import dump, envelope, error, group_records
 from thesaurus.api.serve.store import ArtifactStore
+from thesaurus.artifact.bundle import bundle_bytes
 from thesaurus.artifact.reader import Artifact, Collection
 from thesaurus.models import AuditEvent, Concept, Document, FieldRecord, Form, Link, Relation, View
 
@@ -93,16 +92,15 @@ def create_serve_app(
     @router.get("/artifacts/{artifact_id}/export")
     def export_artifact(artifact_id: str) -> Response:
         artifact = _artifact(store, artifact_id)
-        buffer = io.BytesIO()
-        with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-            for path in sorted(artifact.path.rglob("*")):
-                if path.is_file() and not path.is_symlink():
-                    archive.write(path, path.relative_to(artifact.path))
+        try:
+            content = bundle_bytes(artifact.path)
+        except (OSError, ValueError) as exc:
+            return error(500, "invalid_artifact", str(exc))
         return Response(
-            content=buffer.getvalue(),
-            media_type="application/zip",
+            content=content,
+            media_type="application/gzip",
             headers={
-                "Content-Disposition": f'attachment; filename="{artifact_id}.zip"'
+                "Content-Disposition": f'attachment; filename="{artifact_id}.tar.gz"'
             },
         )
 

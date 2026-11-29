@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
+import shutil
+import tempfile
 import threading
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -122,18 +125,105 @@ class Artifact:
     use. The reader never writes to the artifact directory.
     """
 
-    def __init__(self, path: Path) -> None:
+    def __init__(
+        self,
+        path: Path,
+        *,
+        origin: Path | None = None,
+        temporary: bool = False,
+    ) -> None:
         self.path = Path(path)
+        self._origin = origin
+        self._temporary = temporary
+        self._closed = False
         self._manifest: Manifest | None = None
         self._collections: dict[str, Collection] = {}
         self._init_collections()
 
     @classmethod
-    def open(cls, path: str | Path) -> Artifact:
-        """Open an artifact directory."""
-        artifact = cls(Path(path))
+    def open(cls, path: str | Path, *, validate_bundle: bool = True) -> Artifact:
+        """Open an artifact directory or a portable tar.gz bundle.
+
+        Bundles are extracted into a temporary directory that is removed by
+        ``close()`` or when the object is garbage-collected.
+        """
+        source = Path(path)
+        if source.is_file():
+            from thesaurus.artifact.bundle import extract_bundle
+
+            temporary = Path(tempfile.mkdtemp(prefix="thesaurus-bundle-"))
+            try:
+                extract_bundle(
+                    source,
+                    temporary,
+                    overwrite=True,
+                    validate=validate_bundle,
+                )
+                artifact = cls(temporary, origin=source, temporary=True)
+                _ = artifact.manifest
+                return artifact
+            except Exception:
+                shutil.rmtree(temporary, ignore_errors=True)
+                raise
+        artifact = cls(source)
         _ = artifact.manifest
         return artifact
+
+    @property
+    def origin(self) -> Path:
+        """The directory or bundle this artifact was opened from."""
+        return self._origin or self.path
+
+    def export_bundle(
+        self,
+        target: str | Path,
+        *,
+        overwrite: bool = False,
+        validate: bool = True,
+    ) -> Path:
+        """Write this artifact as a portable tar.gz bundle."""
+        from thesaurus.artifact.bundle import export_bundle
+
+        return export_bundle(
+            self.path,
+            target,
+            overwrite=overwrite,
+            validate=validate,
+        )
+
+    @staticmethod
+    def extract_bundle(
+        bundle: str | Path,
+        target: str | Path,
+        *,
+        overwrite: bool = False,
+        validate: bool = True,
+    ) -> Path:
+        """Extract a bundle into a chosen directory."""
+        from thesaurus.artifact.bundle import extract_bundle
+
+        return extract_bundle(
+            bundle,
+            target,
+            overwrite=overwrite,
+            validate=validate,
+        )
+
+    def close(self) -> None:
+        """Remove the temporary extraction directory, if any."""
+        if self._temporary and not self._closed:
+            shutil.rmtree(self.path, ignore_errors=True)
+            self._closed = True
+
+    def __enter__(self) -> Artifact:
+        return self
+
+    def __exit__(self, *_args) -> None:
+        self.close()
+
+    def __del__(self) -> None:
+        with contextlib.suppress(Exception):
+            self.close()
 
     def reload(self) -> None:
         """Drop cached collections and re-read the manifest."""

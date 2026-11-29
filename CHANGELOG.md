@@ -26,6 +26,11 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   `cache.path`, `--cache-dir`, and `--no-cache`.
 - Lazy model-client construction so a fully cached rebuild needs no credentials.
 - Cache hit/miss/write/error statistics in `BuildResult` and CLI output.
+- Portable tar.gz artifact bundles with `thesaurus export` and
+  `thesaurus extract`.
+- `Artifact.open` support for reading bundles directly from a tar.gz file.
+- `Artifact.export_bundle` and `Artifact.extract_bundle`, with validation,
+  unsafe-path rejection, and explicit extraction directories.
 
 ## [0.1.0] - 2026-11-28
 
