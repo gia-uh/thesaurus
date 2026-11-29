@@ -316,3 +316,7 @@ cross-artifact joins, persistent job storage, and artifact publication across
 hosts.
 
 See [`docs/spec.md`](docs/spec.md) for the consolidated design.
+
+## License
+
+MIT. See [`LICENSE`](LICENSE).
