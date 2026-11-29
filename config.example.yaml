@@ -77,4 +77,8 @@ output:
   compression: none
   overwrite: false
 
+cache:
+  enabled: true
+  path: null
+
 seed: 42

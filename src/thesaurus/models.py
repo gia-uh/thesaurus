@@ -218,6 +218,20 @@ class BuildProgress(BaseModel):
     counts: dict[str, int] = Field(default_factory=dict)
 
 
+class CacheStats(BaseModel):
+    """Hit and miss counters for the incremental build cache."""
+
+    hits: int = 0
+    misses: int = 0
+    writes: int = 0
+    errors: int = 0
+
+    @property
+    def hit_rate(self) -> float:
+        total = self.hits + self.misses
+        return self.hits / total if total else 0.0
+
+
 class BuildResult(BaseModel):
     """Outcome of a compiler run."""
 
@@ -226,6 +240,7 @@ class BuildResult(BaseModel):
     manifest: Manifest
     counts: dict[str, int]
     warnings: list[str] = Field(default_factory=list)
+    cache: CacheStats | None = None
     started_at: datetime
     finished_at: datetime
     duration_ms: int

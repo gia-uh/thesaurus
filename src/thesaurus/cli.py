@@ -40,6 +40,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     build.add_argument("--output", help="Override the artifact directory.")
     build.add_argument("--artifact-id", help="Override the artifact id.")
     build.add_argument("--overwrite", action="store_true", help="Replace an existing artifact.")
+    cache_group = build.add_mutually_exclusive_group()
+    cache_group.add_argument("--cache-dir", help="Directory for the incremental cache.")
+    cache_group.add_argument(
+        "--no-cache", action="store_true", help="Disable the incremental cache."
+    )
     build.add_argument("--serve", action="store_true", help="Serve the artifact after building.")
     build.add_argument("--host", default="127.0.0.1", help="Artifact API host.")
     build.add_argument("--port", type=int, default=8000, help="Artifact API port.")
@@ -154,6 +159,11 @@ def _build(args: argparse.Namespace) -> int:
             config.output.artifact_id = args.artifact_id
         if args.overwrite:
             config.output.overwrite = True
+        if args.no_cache:
+            config.cache.enabled = False
+        elif args.cache_dir:
+            config.cache.enabled = True
+            config.cache.path = Path(args.cache_dir)
 
         def progress(event) -> None:
             if not args.quiet:
@@ -173,6 +183,7 @@ def _build(args: argparse.Namespace) -> int:
                 "artifact_id": result.artifact_id,
                 "path": str(result.path),
                 "counts": result.counts,
+                "cache": result.cache.model_dump() if result.cache else None,
                 "warnings": result.warnings,
                 "duration_ms": result.duration_ms,
             },

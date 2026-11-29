@@ -178,6 +178,11 @@ def create_build_app(settings: BuildSettings) -> FastAPI:
         compiler_config.output.path = output
         compiler_config.output.artifact_id = resolved_id
         compiler_config.output.overwrite = overwrite
+        if (
+            compiler_config.cache.path is not None
+            and temp_dir in compiler_config.cache.path.parents
+        ):
+            compiler_config.cache.path = settings.output_root / ".thesaurus-cache"
 
         job = jobs.create(temp_dir)
         job.artifact_id = resolved_id
@@ -212,6 +217,7 @@ def create_build_app(settings: BuildSettings) -> FastAPI:
                 "artifact_path": str(result.path),
                 "manifest": dump(result.manifest),
                 "counts": result.counts,
+                "cache": dump(result.cache),
                 "duration_ms": result.duration_ms,
             }
         )

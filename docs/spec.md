@@ -236,7 +236,33 @@ self edges are dropped. Concepts co-occurring in a field receive a `related`
 edge weighted by co-occurrence count. Term forms whose normalized text equals a
 concept label are linked to that concept.
 
-### 4.8 Writing
+### 4.8 Incremental cache
+
+The compiler uses a content-addressed sidecar cache, enabled by default at
+`{artifact_parent}/.thesaurus-cache`. It caches:
+
+- translations, keyed by the text batch, context, glossary, preserve list,
+  model, prompt version, and semantic config hash;
+- generated candidates, keyed by the full generation request, model, prompt
+  version, and semantic config hash;
+- embeddings, keyed by text and embedding model/endpoint.
+
+Entries are written atomically and read lazily. A corrupt entry is treated as a
+miss and rebuilt. Cache I/O errors never fail a build; they are counted and
+reported as warnings. The cache is not part of the artifact and can be deleted
+at any time.
+
+A fully cached rebuild constructs no model clients and performs no external
+calls. Changing a field, its context, the glossary, a prompt version, a model,
+or a semantic config parameter invalidates only the affected keys. Prompt
+version constants must be bumped whenever prompt text or the output schema
+changes.
+
+`cache.enabled` and `cache.path` control the behavior; the CLI exposes
+`--cache-dir` and `--no-cache`. `BuildResult.cache` reports hits, misses,
+writes, and errors.
+
+### 4.9 Writing
 
 The artifact is written to a temporary sibling directory, hashed, and renamed
 into place. A non-empty target is refused unless `output.overwrite` is true.
@@ -373,7 +399,9 @@ Implemented:
 6. Artifact API with filtering, grouping, bundles, auth, and export.
 7. Lexical search runtime with fuzzy, prefix, and exact modes.
 8. Artifact validation with hashes, counts, ids, and foreign keys.
-9. Deterministic test suite for all layers.
+9. Incremental content-addressed cache for translations, generation, and
+   embeddings.
+10. Deterministic test suite for all layers.
 
 Deferred:
 

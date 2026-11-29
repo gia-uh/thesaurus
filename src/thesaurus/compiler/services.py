@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from typing import Protocol
 
 from lingo import LLM, Embedder, Message
@@ -16,6 +17,9 @@ from thesaurus.compiler.schemas import (
     TranslationRequest,
 )
 from thesaurus.config import CompilerConfig
+
+GENERATOR_PROMPT_VERSION = 1
+TRANSLATOR_PROMPT_VERSION = 1
 
 GENERATOR_SYSTEM = """\
 You build lexical search indexes for a multilingual catalog.
@@ -49,6 +53,45 @@ class EmbeddingProvider(Protocol):
     """Embeds texts for similarity scoring."""
 
     async def embed(self, texts: list[str]) -> list[list[float]]: ...
+
+
+class LazyGenerator:
+    """Construct the real generator only when a cache miss needs it."""
+
+    def __init__(self, factory: Callable[[], Generator]) -> None:
+        self._factory = factory
+        self._inner: Generator | None = None
+
+    async def generate(self, request: GenerationRequest) -> GeneratedCandidates:
+        if self._inner is None:
+            self._inner = self._factory()
+        return await self._inner.generate(request)
+
+
+class LazyTranslator:
+    """Construct the real translator only when a cache miss needs it."""
+
+    def __init__(self, factory: Callable[[], Translator]) -> None:
+        self._factory = factory
+        self._inner: Translator | None = None
+
+    async def translate(self, request: TranslationRequest) -> dict[str, str]:
+        if self._inner is None:
+            self._inner = self._factory()
+        return await self._inner.translate(request)
+
+
+class LazyEmbedder:
+    """Construct the real embedding provider only on a cache miss."""
+
+    def __init__(self, factory: Callable[[], EmbeddingProvider]) -> None:
+        self._factory = factory
+        self._inner: EmbeddingProvider | None = None
+
+    async def embed(self, texts: list[str]) -> list[list[float]]:
+        if self._inner is None:
+            self._inner = self._factory()
+        return await self._inner.embed(texts)
 
 
 class LingoGenerator:

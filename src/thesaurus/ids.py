@@ -22,6 +22,7 @@ def config_hash(config: Any) -> str:
             "input": {"path"},
             "output": {"path", "artifact_id", "overwrite"},
             "translation": {"glossary"},
+            "cache": {"enabled", "path"},
         },
     )
     canonical = json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":"))

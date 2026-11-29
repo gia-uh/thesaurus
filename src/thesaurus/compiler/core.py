@@ -13,6 +13,13 @@ from typing import Any
 
 from thesaurus.adapters.registry import AdapterRegistry
 from thesaurus.artifact.writer import write_artifact
+from thesaurus.compiler.cache import (
+    BuildCache,
+    CachedEmbedder,
+    CachedGenerator,
+    CachedTranslator,
+    cache_path,
+)
 from thesaurus.compiler.context import ContextBuilder
 from thesaurus.compiler.glossary import Glossary
 from thesaurus.compiler.graph import (
@@ -35,6 +42,9 @@ from thesaurus.compiler.select import (
 from thesaurus.compiler.services import (
     EmbeddingProvider,
     Generator,
+    LazyEmbedder,
+    LazyGenerator,
+    LazyTranslator,
     LingoEmbedder,
     LingoGenerator,
     LingoTranslator,
@@ -106,12 +116,38 @@ class Compiler:
         embedder: EmbeddingProvider | None = None,
     ) -> None:
         self.config = config
-        self._generator = generator or LingoGenerator(config)
-        self._translator = translator or LingoTranslator(config)
-        self._embedder = embedder or LingoEmbedder(config)
         self._context = ContextBuilder(config)
         self._glossary = Glossary.load(config.translation.glossary)
         self._config_hash = config_hash(config)
+        self._cache: BuildCache | None = None
+
+        base_generator = generator or LazyGenerator(lambda: LingoGenerator(config))
+        base_translator = translator or LazyTranslator(lambda: LingoTranslator(config))
+        base_embedder = embedder or LazyEmbedder(lambda: LingoEmbedder(config))
+        if config.cache.enabled:
+            cache = BuildCache(cache_path(config))
+            self._generator = CachedGenerator(
+                base_generator,
+                cache,
+                config_hash=self._config_hash,
+                model=config.models.llm,
+            )
+            self._translator = CachedTranslator(
+                base_translator,
+                cache,
+                config_hash=self._config_hash,
+                model=config.models.llm,
+            )
+            self._embedder = CachedEmbedder(
+                base_embedder,
+                cache,
+                model=f"{config.models.embedding}::{config.models.base_url or ''}",
+            )
+            self._cache = cache
+        else:
+            self._generator = base_generator
+            self._translator = base_translator
+            self._embedder = base_embedder
 
     async def build(
         self,
@@ -223,6 +259,11 @@ class Compiler:
             {"concepts": len(graph.concepts), "relations": len(graph.relations)},
         )
         self._check_cancel(cancel_event)
+        if self._cache is not None and self._cache.stats.errors:
+            warnings.append(
+                f"cache had {self._cache.stats.errors} error(s); "
+                "the build continued without those entries"
+            )
 
         await self._emit(progress, "write", 0.94, "writing artifact")
         manifest = write_artifact(
@@ -259,6 +300,7 @@ class Compiler:
             manifest=manifest,
             counts=manifest.counts,
             warnings=warnings,
+            cache=self._cache.stats.model_copy() if self._cache else None,
             started_at=started_at,
             finished_at=finished_at,
             duration_ms=duration_ms,

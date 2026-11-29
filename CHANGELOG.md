@@ -21,6 +21,11 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   CLI behavior.
 - `thesaurus validate` command for manifest hashes, counts, unique ids, foreign
   keys, form normalization, and view paths.
+- Incremental content-addressed build cache for translations, generation, and
+  embeddings, enabled by default and configurable with `cache.enabled`,
+  `cache.path`, `--cache-dir`, and `--no-cache`.
+- Lazy model-client construction so a fully cached rebuild needs no credentials.
+- Cache hit/miss/write/error statistics in `BuildResult` and CLI output.
 
 ## [0.1.0] - 2026-11-28
 

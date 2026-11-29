@@ -63,6 +63,50 @@ def test_cli_build(
     assert (project / "artifact" / "manifest.json").is_file()
 
 
+def test_cli_build_cache_flags(
+    project: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def factory(config):
+        return RealCompiler(
+            config,
+            generator=FakeGenerator(),
+            translator=FakeTranslator(),
+            embedder=FakeEmbedder(),
+        )
+
+    monkeypatch.setattr(compiler_module, "Compiler", factory)
+    cache = project / "cache"
+    config = str(project / "config.yaml")
+
+    assert main(["build", "--config", config, "--cache-dir", str(cache), "--quiet"]) == 0
+    first = json.loads(capsys.readouterr().out)
+    assert first["cache"]["misses"] > 0
+
+    assert (
+        main(
+            [
+                "build",
+                "--config",
+                config,
+                "--cache-dir",
+                str(cache),
+                "--overwrite",
+                "--quiet",
+            ]
+        )
+        == 0
+    )
+    second = json.loads(capsys.readouterr().out)
+    assert second["cache"]["hits"] > 0
+    assert second["cache"]["misses"] == 0
+
+    assert main(["build", "--config", config, "--no-cache", "--overwrite", "--quiet"]) == 0
+    disabled = json.loads(capsys.readouterr().out)
+    assert disabled["cache"] is None
+
+
 def test_cli_build_reports_errors(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

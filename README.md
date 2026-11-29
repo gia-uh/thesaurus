@@ -104,6 +104,28 @@ result = asyncio.run(compile_records(records, config))
 implementing the protocols in `thesaurus.compiler.services`; this is how the
 test suite runs without network access.
 
+## Incremental builds
+
+The cache is enabled by default and lives next to the artifact in
+`.thesaurus-cache/`. It is content-addressed, atomic, and outside the artifact
+contract.
+
+```bash
+uv run thesaurus build --config config.yaml                    # default cache
+uv run thesaurus build --config config.yaml --cache-dir ./cache # explicit path
+uv run thesaurus build --config config.yaml --no-cache           # disable
+```
+
+A second build with unchanged corpus and configuration makes **zero LLM,
+translation, and embedding calls**. Translation, generation, and embedding
+entries are keyed by text, context, model, prompt version, glossary, and the
+semantic configuration. A fully cached rebuild does not need model credentials.
+
+Cache hits, misses, writes, and errors are reported in `BuildResult.cache` and
+in the CLI JSON output. Corrupt entries are ignored and rebuilt. If the cache
+directory is not writable, the build continues and records a warning. The cache
+is safe to delete.
+
 ## Search an artifact
 
 The `thesaurus_search` runtime is a separate lexical layer. It never calls
@@ -360,6 +382,7 @@ MVP base implemented:
 - [x] Atomic layered artifact writer
 - [x] Python artifact reader
 - [x] Artifact validation with `thesaurus validate`
+- [x] Incremental content-addressed build cache
 - [x] Lexical search runtime with fuzzy default, prefix, and exact modes
 - [x] Build API with jobs, progress, cancellation, and server lifecycle
 - [x] Read-only Artifact API with filtering, grouping, bundles, and export

@@ -170,6 +170,17 @@ class OutputConfig(BaseModel):
     overwrite: bool = False
 
 
+class CacheConfig(BaseModel):
+    """Incremental build cache.
+
+    The cache is a content-addressed sidecar next to the artifact. It never
+    becomes part of the artifact contract.
+    """
+
+    enabled: bool = True
+    path: Path | None = None
+
+
 class CompilerConfig(BaseModel):
     """Root execution configuration."""
 
@@ -183,6 +194,7 @@ class CompilerConfig(BaseModel):
     selection: SelectionConfig = Field(default_factory=SelectionConfig)
     translation: TranslationConfig = Field(default_factory=TranslationConfig)
     output: OutputConfig = Field(default_factory=OutputConfig)
+    cache: CacheConfig = Field(default_factory=CacheConfig)
     seed: int = 42
 
 
@@ -198,6 +210,8 @@ def load_config(path: str | Path) -> CompilerConfig:
         config.input.path = config_path.parent / config.input.path
     if not config.output.path.is_absolute():
         config.output.path = config_path.parent / config.output.path
+    if config.cache.path and not config.cache.path.is_absolute():
+        config.cache.path = config_path.parent / config.cache.path
     if config.translation.glossary and not config.translation.glossary.is_absolute():
         config.translation.glossary = config_path.parent / config.translation.glossary
     return config

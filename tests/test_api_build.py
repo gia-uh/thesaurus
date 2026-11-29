@@ -149,6 +149,25 @@ def test_build_events_stream(client: TestClient) -> None:
     assert any(line.startswith("data: ") for line in lines)
 
 
+def test_build_api_reuses_incremental_cache(client: TestClient) -> None:
+    first = start_build(client, artifact_id="cached")
+    first_job = wait_for(client, first.json()["data"]["build_id"])
+    assert first_job["status"] == "succeeded"
+    first_result = client.get(
+        f"/builds/{first_job['build_id']}/result", headers=auth()
+    ).json()["data"]
+    assert first_result["cache"]["misses"] > 0
+
+    second = start_build(client, artifact_id="cached", overwrite="true")
+    second_job = wait_for(client, second.json()["data"]["build_id"])
+    assert second_job["status"] == "succeeded"
+    second_result = client.get(
+        f"/builds/{second_job['build_id']}/result", headers=auth()
+    ).json()["data"]
+    assert second_result["cache"]["hits"] > 0
+    assert second_result["cache"]["misses"] == 0
+
+
 def test_build_api_does_not_serve_artifacts(client: TestClient) -> None:
     assert client.get("/artifacts").status_code == 404
 

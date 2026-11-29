@@ -129,6 +129,7 @@ def _manifest_config(config: Any) -> dict[str, Any]:
     data.get("input", {}).pop("path", None)
     data.get("output", {}).pop("path", None)
     data.get("translation", {}).pop("glossary", None)
+    data.get("cache", {}).pop("path", None)
     return data
 
 
