@@ -19,6 +19,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - Filters by language, view, status, field path, and form type.
 - Deterministic runtime search tests for typos, prefixes, phrases, filters, and
   CLI behavior.
+- `thesaurus validate` command for manifest hashes, counts, unique ids, foreign
+  keys, form normalization, and view paths.
 
 ## [0.1.0] - 2026-11-28
 

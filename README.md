@@ -163,6 +163,16 @@ bundle = artifact.bundle("doc-3", include={"fields", "forms", "concepts"})
 Collections are lazy and indexed by id on first access. The reader never writes
 to the artifact directory.
 
+Validate an artifact before serving or publishing it:
+
+```bash
+uv run thesaurus validate --artifact ./artifacts/feria-2026
+uv run thesaurus validate --artifact ./artifacts/feria-2026 --json
+```
+
+Validation checks manifest hashes, collection counts, unique ids, foreign keys,
+form normalization, and view field paths.
+
 ## Serve artifacts
 
 ```bash
@@ -349,10 +359,11 @@ MVP base implemented:
 - [x] Concepts, relations, links, views, and audit
 - [x] Atomic layered artifact writer
 - [x] Python artifact reader
+- [x] Artifact validation with `thesaurus validate`
 - [x] Lexical search runtime with fuzzy default, prefix, and exact modes
 - [x] Build API with jobs, progress, cancellation, and server lifecycle
 - [x] Read-only Artifact API with filtering, grouping, bundles, and export
-- [x] CLI: `build`, `build-api`, `artifact-api`, `inspect`, `thesaurus-search`
+- [x] CLI: `build`, `build-api`, `artifact-api`, `inspect`, `validate`, `thesaurus-search`
 
 Not in the MVP: a search HTTP service, review UI, incremental builds,
 cross-artifact joins, persistent job storage, and artifact publication across

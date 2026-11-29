@@ -117,6 +117,14 @@ Concepts are deduplicated per language by normalized label. Model-declared
 relations are merged with co-occurrence relations; duplicate edges keep the
 highest weight.
 
+### Validation
+
+`thesaurus validate` checks manifest hashes, collection counts, unique ids,
+foreign keys, form normalization, and view field paths. Reference errors make an
+artifact invalid; soft problems such as empty fields or stale normalization are
+warnings. The Build API can use the same report before declaring a build
+successful.
+
 ### Views and audit
 
 Views are named projections over languages, field paths, form types, relation
@@ -364,7 +372,8 @@ Implemented:
 5. Build API with jobs and Artifact API lifecycle.
 6. Artifact API with filtering, grouping, bundles, auth, and export.
 7. Lexical search runtime with fuzzy, prefix, and exact modes.
-8. Deterministic test suite for all layers.
+8. Artifact validation with hashes, counts, ids, and foreign keys.
+9. Deterministic test suite for all layers.
 
 Deferred:
 

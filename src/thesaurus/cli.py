@@ -28,6 +28,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     inspect.add_argument("--config", required=True, help="Path to the execution config.")
     inspect.add_argument("--limit", type=int, default=10, help="Maximum records to print.")
 
+    validate = subparsers.add_parser(
+        "validate",
+        help="Validate a compiled artifact.",
+    )
+    validate.add_argument("--artifact", required=True, help="Artifact directory.")
+    validate.add_argument("--json", action="store_true", help="Print the full report.")
+
     build = subparsers.add_parser("build", help="Compile a corpus into an artifact.")
     build.add_argument("--config", required=True, help="Path to the execution config.")
     build.add_argument("--output", help="Override the artifact directory.")
@@ -91,6 +98,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "inspect":
         return _inspect(args)
+    if args.command == "validate":
+        return _validate(args)
     if args.command == "build":
         return _build(args)
     if args.command == "build-api":
@@ -112,6 +121,26 @@ def _inspect(args: argparse.Namespace) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     return 0
+
+
+def _validate(args: argparse.Namespace) -> int:
+    from thesaurus.artifact.validate import validate_artifact
+
+    try:
+        report = validate_artifact(args.artifact)
+    except Exception as exc:  # noqa: BLE001 - CLI boundary
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        print(report.model_dump_json(indent=2))
+    else:
+        state = "valid" if report.valid else "invalid"
+        print(f"{report.path}: {state}")
+        print(f"counts: {report.counts}")
+        for issue in report.issues:
+            print(f"[{issue.level}] {issue.code}: {issue.message}")
+    return 0 if report.valid else 1
 
 
 def _build(args: argparse.Namespace) -> int:
