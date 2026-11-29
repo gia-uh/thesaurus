@@ -1,0 +1,45 @@
+# Changelog
+
+All notable changes to Thesaurus are documented here.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and the project adheres to [Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - 2026-11-28
+
+First public MVP.
+
+### Added
+
+- Offline compiler that turns JSON, JSONL, and CSV corpora into multilingual
+  lexical search artifacts.
+- Field-level translation strategies: `translate_source`,
+  `translate_candidates`, and `select_then_translate`.
+- Structured candidate generation for paraphrases, queries, key terms, and
+  short answers.
+- Deterministic context assembly with `field`, `document`, and `auto` modes.
+- Per-form similarity thresholds, Pareto filtering, and greedy max-min
+  diversity selection.
+- Concepts, typed relations, field/form links, views, and audit events.
+- Atomic layered artifact writer with a hashed manifest.
+- Lazy Python artifact reader with collections, filters, and document bundles.
+- CLI commands: `build`, `inspect`, `build-api`, and `artifact-api`.
+- Build API with token auth, jobs, progress, SSE events, cancellation, result
+  metadata, and managed Artifact API instances.
+- Read-only Artifact API with multi-artifact mounts, filters, pagination,
+  nested grouping, bundles, ZIP export, optional auth, and `SIGHUP` reload.
+- Optional YAML translation glossary and preserved terms.
+- GitHub Actions CI for Python 3.12 and 3.13, plus distribution builds.
+- Deterministic test suite using generator, translator, and embedder doubles.
+
+### Known limitations
+
+- No runtime search or ranking; the artifact is consumed by a separate lexical
+  search client.
+- No review workflow yet; generated forms remain `proposed`.
+- No incremental builds, content-addressed reuse, or persistent jobs.
+- No cross-host artifact publication; the Build API and Artifact API share a
+  filesystem in the MVP.
+- Artifact API token authentication is optional.
+- In-process Artifact API launch from the Build API is intended for local and
+  development use.

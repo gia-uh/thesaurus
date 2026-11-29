@@ -1,5 +1,7 @@
 # Thesaurus
 
+[![CI](https://github.com/gia-uh/thesaurus/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gia-uh/thesaurus/actions/workflows/ci.yml)
+
 Thesaurus is a co-development between **GIA-UH** and **SYALIA S.R.L.**
 
 Thesaurus is an offline compiler that turns arbitrary corpora into multilingual
@@ -320,3 +322,7 @@ See [`docs/spec.md`](docs/spec.md) for the consolidated design.
 ## License
 
 MIT. See [`LICENSE`](LICENSE).
+
+## Changelog
+
+See [`CHANGELOG.md`](CHANGELOG.md).
