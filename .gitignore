@@ -5,6 +5,6 @@ __pycache__/
 .ruff_cache/
 /artifact/
 /artifacts/
-dist/
-build/
+/dist/
+/build/
 *.egg-info/
