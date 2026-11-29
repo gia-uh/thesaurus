@@ -31,6 +31,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - `Artifact.open` support for reading bundles directly from a tar.gz file.
 - `Artifact.export_bundle` and `Artifact.extract_bundle`, with validation,
   unsafe-path rejection, and explicit extraction directories.
+- Vanilla JavaScript browser search client under `js/`, with native gzip + TAR
+  loading, BM25, fuzzy/prefix/exact modes, filters, concept expansion, and a
+  browser test page.
 
 ## [0.1.0] - 2026-11-28
 

@@ -35,7 +35,8 @@ runtime with a lexical index and no models.
 |---|---|---|---|---|
 | Compile artifact | `thesaurus build` | `Compiler.build()` | `POST /builds` | — |
 | Read artifact | — | `Artifact` | — | `GET /artifacts/...` |
-| Search artifact | `thesaurus-search` | `SearchClient` | — | — |
+| Search artifact | `thesaurus-search` | `SearchClient` (Python) | — | — |
+| Search in browser | — | `SearchClient` (JS) | — | — |
 | Launch artifact server | `build --serve`, `artifact-api` | — | `serve: true`, `POST /servers` | — |
 
 The Build API and Artifact API are distinct FastAPI applications. They share the
@@ -359,8 +360,10 @@ Recommended production posture:
 
 ## 8. Runtime search
 
-`thesaurus_search` is a separate lexical runtime over one artifact. It uses the
-artifact reader and never calls an LLM, an embedding model, or the network.
+Two lexical runtimes consume the same artifact: `thesaurus_search` for Python
+and a vanilla JavaScript client under `js/` for the browser. Neither calls an
+LLM, an embedding model, or a server. The browser client loads the tar.gz
+bundle directly with native gzip + a small TAR reader.
 
 ### Modes
 
@@ -375,7 +378,12 @@ typos are the common case.
 
 ### Index and ranking
 
-The runtime builds an in-memory inverted index over:
+The browser client under `js/` uses the same modes, index, ranking, filters, and
+explanation model, but reads the tar.gz bundle directly with native
+`DecompressionStream("gzip")` and a small TAR parser. It has no npm, Node,
+bundler, or dependency.
+
+The Python runtime builds an in-memory inverted index over:
 
 - original field text;
 - translated field text;
@@ -402,7 +410,7 @@ that produced it.
 filters, plus limit and offset. Results contain document id, score, language,
 matched fields, matched terms, matched forms, and per-field reasons.
 
-The runtime does not expose an HTTP service in the MVP. Search evaluation and a
+The runtimes do not expose an HTTP service in the MVP. Search evaluation and a
 dedicated search service are future work.
 
 ## 9. MVP plan
@@ -421,7 +429,8 @@ Implemented:
    embeddings.
 10. Portable tar.gz artifact bundles with direct reading, explicit extraction
     targets, and validation.
-11. Deterministic test suite for all layers.
+11. Vanilla JavaScript browser search from a tar.gz bundle.
+12. Deterministic test suite for all layers.
 
 Deferred:
 

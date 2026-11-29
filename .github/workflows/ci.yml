@@ -27,9 +27,23 @@ jobs:
       - run: uv run ruff check .
       - run: uv run pytest -q
 
+  js:
+    name: Test browser search
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start static server
+        run: python3 -m http.server 8765 --bind 127.0.0.1 &
+      - name: Run browser tests
+        run: |
+          sleep 1
+          google-chrome --headless=new --no-sandbox --disable-gpu             --disable-dev-shm-usage --user-data-dir=/tmp/thesaurus-chrome             --virtual-time-budget=8000 --dump-dom             http://127.0.0.1:8765/js/test/index.html > js-test.html
+          grep -q 'data-result="passed"' js-test.html
+          grep -q 'PASS' js-test.html
+
   build:
     name: Build distributions
-    needs: test
+    needs: [test, js]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

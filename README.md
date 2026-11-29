@@ -164,6 +164,30 @@ for every match.
 Filters include `language`, `view`, `statuses`, `field_paths`, and `form_types`.
 The CLI also exposes `thesaurus-search stats`.
 
+## Browser search (vanilla JavaScript)
+
+The `js/` directory contains a dependency-free browser client. It loads the
+`.tar.gz` bundle directly, decompresses it with the native gzip stream, parses
+the TAR, and searches locally. No npm, Node, bundler, server, or model is
+required.
+
+```html
+<script type="module">
+  import { SearchClient } from "./js/index.js";
+
+  const response = await fetch("./feria-2026.tar.gz");
+  const client = await SearchClient.fromBundle(response);
+
+  console.log(client.search("robtóica"));                 // fuzzy default
+  console.log(client.search("pabell", { mode: "prefix" }));
+  console.log(client.search("robótica", { mode: "exact" }));
+</script>
+```
+
+It implements the same modes, BM25 ranking, concept expansion, filters, and
+result explanations as the Python runtime. See [`js/README.md`](js/README.md)
+for the API and the browser test page.
+
 ## Use the reader from Python
 
 ```python
@@ -337,7 +361,8 @@ uv run thesaurus extract --bundle ./feria-2026.tar.gz --output ./deploy/feria-20
 uv run thesaurus artifact-api --artifact ./deploy/feria-2026 --port 8000
 ```
 
-The library reads a bundle directly, without an explicit extraction step:
+Both the Python reader and the browser client can read a bundle directly,
+without an explicit extraction step:
 
 ```python
 from thesaurus import Artifact
@@ -424,6 +449,7 @@ MVP base implemented:
 - [x] Portable tar.gz bundles with `export`, `extract`, and direct library reads
 - [x] Incremental content-addressed build cache
 - [x] Lexical search runtime with fuzzy default, prefix, and exact modes
+- [x] Vanilla JavaScript browser search from a tar.gz bundle
 - [x] Build API with jobs, progress, cancellation, and server lifecycle
 - [x] Read-only Artifact API with filtering, grouping, bundles, and export
 - [x] CLI: `build`, `build-api`, `artifact-api`, `inspect`, `validate`, `export`, `extract`, `thesaurus-search`

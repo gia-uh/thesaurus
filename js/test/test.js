@@ -1,0 +1,185 @@
+import { BundleError, SearchClient, SearchMode } from "../index.js";
+
+const output = document.getElementById("output");
+const lines = [];
+let passed = 0;
+let failed = 0;
+
+function check(name, condition, detail = "") {
+  if (condition) {
+    passed += 1;
+    lines.push(`ok   ${name}`);
+  } else {
+    failed += 1;
+    lines.push(`FAIL ${name}${detail ? `: ${detail}` : ""}`);
+  }
+}
+
+function equal(name, actual, expected) {
+  check(
+    name,
+    JSON.stringify(actual) === JSON.stringify(expected),
+    `expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`,
+  );
+}
+
+function ids(response) {
+  return response.hits.map((hit) => hit.documentId);
+}
+
+async function main() {
+  const bundleResponse = await fetch("./fixtures/search-demo.tar.gz");
+  check("bundle fetch", bundleResponse.ok);
+  const client = await SearchClient.fromBundle(bundleResponse);
+
+  equal("manifest id", client.manifest.artifact_id, "search-demo");
+
+  const buffer = await (await fetch("./fixtures/search-demo.tar.gz")).arrayBuffer();
+  const fromBuffer = await SearchClient.fromBundle(buffer);
+  equal(
+    "ArrayBuffer bundle input",
+    fromBuffer.manifest.artifact_id,
+    "search-demo",
+  );
+  const fromBlob = await SearchClient.fromBundle(new Blob([buffer]));
+  equal("Blob bundle input", fromBlob.stats.documents, 4);
+  equal("document count", client.stats.documents, 4);
+  equal("field count", client.stats.fields, 8);
+  check("term index", client.stats.terms > 0);
+
+  const fuzzy = client.search("robtóica");
+  equal("default mode is fuzzy", fuzzy.mode, SearchMode.FUZZY);
+  equal("typo hits the right document", fuzzy.hits[0]?.documentId, "doc-1");
+  check(
+    "fuzzy reason and distance",
+    fuzzy.queryTerms.some(
+      (term) => term.reason === "fuzzy" && term.editDistance === 1,
+    ),
+  );
+
+  equal(
+    "exact mode rejects typos",
+    client.search("robtóica", { mode: "exact" }).total,
+    0,
+  );
+  const exact = client.search("robotica", { mode: "exact" });
+  equal("exact mode finds the token", ids(exact), ["doc-1"]);
+  check(
+    "exact mode only uses exact terms",
+    exact.queryTerms.every((term) => term.reason === "exact"),
+  );
+
+  equal(
+    "prefix mode completes partial words",
+    ids(client.search("pabell", { mode: "prefix" })),
+    ["doc-1"],
+  );
+  equal(
+    "exact mode rejects partial words",
+    client.search("pabell", { mode: "exact" }).total,
+    0,
+  );
+  equal(
+    "prefix mode does not fix typos",
+    client.search("robtóica", { mode: "prefix" }).total,
+    0,
+  );
+
+  const expanded = client.search("robotica");
+  const exactExpanded = client.search("robotica", { mode: "exact" });
+  check(
+    "fuzzy mode expands concepts",
+    expanded.queryTerms.some((term) => term.reason === "expansion"),
+  );
+  check("expansion reaches the related document", ids(expanded).includes("doc-3"));
+  check("exact mode does not expand", !ids(exactExpanded).includes("doc-3"));
+  check(
+    "expansion can be disabled",
+    !ids(client.search("robotica", { expand: false })).includes("doc-3"),
+  );
+
+  const phrase = client.search('"energia solar"', { mode: "exact" });
+  equal("phrase boost finds the document", phrase.hits[0]?.documentId, "doc-2");
+  check(
+    "phrase reason is reported",
+    phrase.hits[0].fields.some((field) =>
+      field.reasons.includes("phrase:energia solar"),
+    ),
+  );
+
+  equal(
+    "language filter",
+    ids(client.search("robotics", { mode: "exact", language: "en" })),
+    ["doc-4"],
+  );
+  equal(
+    "language filter excludes other languages",
+    client.search("robotics", { mode: "exact", language: "es" }).total,
+    0,
+  );
+  equal(
+    "view filter",
+    client.search("robotics", { mode: "exact", view: "es-only" }).total,
+    0,
+  );
+
+  equal(
+    "rejected forms are hidden by default",
+    client.search("rechazado", { mode: "exact" }).total,
+    0,
+  );
+  equal(
+    "rejected forms can be requested",
+    ids(
+      client.search("rechazado", {
+        mode: "exact",
+        statuses: ["rejected"],
+      }),
+    ),
+    ["doc-2"],
+  );
+  equal(
+    "approved-only view hides rejected forms",
+    client.search("rechazado", { mode: "exact", view: "approved-only" }).total,
+    0,
+  );
+
+  const paged = client.search("drones", { mode: "exact", limit: 1, offset: 1 });
+  equal("pagination total", paged.total, 3);
+  equal("pagination page size", paged.hits.length, 1);
+
+  equal(
+    "unknown mode is rejected",
+    (() => {
+      try {
+        client.search("robotica", { mode: "nope" });
+        return false;
+      } catch (error) {
+        return error.name === "SearchError";
+      }
+    })(),
+    true,
+  );
+
+  equal(
+    "invalid bundle is rejected",
+    await (async () => {
+      try {
+        await SearchClient.fromBundle(new Uint8Array([1, 2, 3]));
+        return false;
+      } catch (error) {
+        return error instanceof BundleError;
+      }
+    })(),
+    true,
+  );
+
+  const summary = `${failed ? "FAIL" : "PASS"} ${passed} passed, ${failed} failed`;
+  output.textContent = `${lines.join("\n")}\n\n${summary}`;
+  document.documentElement.dataset.result = failed ? "failed" : "passed";
+}
+
+main().catch((error) => {
+  output.textContent = `${lines.join("\n")}\n\nFAIL uncaught: ${error.stack || error}`;
+  document.documentElement.dataset.result = "failed";
+});
