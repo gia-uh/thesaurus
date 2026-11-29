@@ -1,5 +1,7 @@
 # Thesaurus
 
+Thesaurus is a co-development between **GIA-UH** and **SYALIA S.R.L.**
+
 Thesaurus is an offline compiler that turns arbitrary corpora into multilingual
 lexical search artifacts.
 
