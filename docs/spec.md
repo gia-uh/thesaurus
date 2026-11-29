@@ -13,11 +13,13 @@ The project delivers two separate planes:
 
 A Python reader library and a CLI are additional surfaces over the generation
 plane. The serving plane is HTTP-only, although it is implemented on top of the
-same Python reader.
+same Python reader. A separate `thesaurus_search` package consumes artifacts at
+runtime with a lexical index and no models.
 
 ### Non-goals for the MVP
 
-- Runtime search, ranking, spell correction, or query understanding.
+- Search, ranking, spell correction, or query understanding inside the
+  artifact reader or the Artifact API.
 - A review UI or write endpoints on served artifacts.
 - Chunking: the generation unit is an existing field.
 - Per-field-type generation recipes. A field path is an optional hint, not a
@@ -33,6 +35,7 @@ same Python reader.
 |---|---|---|---|---|
 | Compile artifact | `thesaurus build` | `Compiler.build()` | `POST /builds` | — |
 | Read artifact | — | `Artifact` | — | `GET /artifacts/...` |
+| Search artifact | `thesaurus-search` | `SearchClient` | — | — |
 | Launch artifact server | `build --serve`, `artifact-api` | — | `serve: true`, `POST /servers` | — |
 
 The Build API and Artifact API are distinct FastAPI applications. They share the
@@ -251,6 +254,7 @@ It never writes.
 - Optional bearer token or `X-API-Key`.
 - `SIGHUP` rescans mounts; there is no reload write endpoint.
 - Duplicate artifact ids from different directories are rejected.
+- Does not search or rank; `thesaurus_search` is the runtime consumer.
 
 ### Build API
 
@@ -299,8 +303,57 @@ Recommended production posture:
 | Missing artifact/collection/record | HTTP 404 with an error envelope. |
 | Build API started without a token | Startup fails with a configuration error. |
 | Invalid filter/sort/group | HTTP 400 with an error envelope. |
+| Unknown search mode, view, or negative limit | `ValueError`/`KeyError` from `SearchClient`. |
 
-## 8. MVP plan
+## 8. Runtime search
+
+`thesaurus_search` is a separate lexical runtime over one artifact. It uses the
+artifact reader and never calls an LLM, an embedding model, or the network.
+
+### Modes
+
+| Mode | Behavior |
+|---|---|
+| `fuzzy` (default) | Exact, prefix, bounded typo correction, and concept expansion |
+| `prefix` | Exact and prefix completion, no typos |
+| `exact` | Strict token equality only |
+
+Exact search must be requested explicitly. Fuzzy matching is the default because
+typos are the common case.
+
+### Index and ranking
+
+The runtime builds an in-memory inverted index over:
+
+- original field text;
+- translated field text;
+- generated forms, weighted by type (`query`, `term`, `paraphrase`, `answer`).
+
+Ranking uses BM25 with per-unit weights, phrase boosts, and deterministic
+tie-breaking. Each hit reports the exact, prefix, fuzzy, or expansion reason
+that produced it.
+
+### Fuzzy and prefix matching
+
+- Prefix uses a sorted vocabulary and a minimum token length of three.
+- Fuzzy uses padded character trigrams to generate candidates and bounded
+  optimal-string-alignment distance to verify them.
+- Tokens of 1–4 characters, numeric tokens, and codes are not fuzzy-expanded.
+- Tokens of 5–7 characters allow one edit; longer tokens allow two.
+- Each token adds at most a small number of prefix and fuzzy alternatives.
+- Terms reached through `equivalent`, `abbreviation`, `paraphrase`, `broader`,
+  `narrower`, and `related` relations can expand a fuzzy query.
+
+### Filters and result model
+
+`SearchClient.search` supports language, view, status, field path, and form type
+filters, plus limit and offset. Results contain document id, score, language,
+matched fields, matched terms, matched forms, and per-field reasons.
+
+The runtime does not expose an HTTP service in the MVP. Search evaluation and a
+dedicated search service are future work.
+
+## 9. MVP plan
 
 Implemented:
 
@@ -310,7 +363,8 @@ Implemented:
 4. CLI generation and inspection.
 5. Build API with jobs and Artifact API lifecycle.
 6. Artifact API with filtering, grouping, bundles, auth, and export.
-7. Deterministic test suite for all layers.
+7. Lexical search runtime with fuzzy, prefix, and exact modes.
+8. Deterministic test suite for all layers.
 
 Deferred:
 
@@ -319,4 +373,4 @@ Deferred:
 3. Incremental builds and content-addressed reuse.
 4. Persistent jobs and artifact publication across hosts.
 5. Cross-artifact concept alignment.
-6. Runtime search client.
+6. Runtime search evaluation and a dedicated search HTTP service.

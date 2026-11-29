@@ -13,8 +13,10 @@ or network access.
 
 ```text
 corpus + config ──► compiler ──► artifact/ ──► Artifact API
-                     (LLM,                         (read-only,
-                      embeddings)                   no models)
+                     (LLM,          │             (read-only,
+                      embeddings)   │              no models)
+                                    └──────────► thesaurus-search
+                                                  (lexical, no models)
 ```
 
 The compiler is the product; the artifact is the contract. The project has two
@@ -32,7 +34,7 @@ runs the compiler.
 ## Install
 
 ```bash
-uv sync                 # compiler + CLI + Python reader
+uv sync                 # compiler, CLIs, reader, and search runtime
 uv sync --extra api     # Build API and Artifact API
 ```
 
@@ -101,6 +103,44 @@ result = asyncio.run(compile_records(records, config))
 `Compiler` accepts optional `generator`, `translator`, and `embedder` objects
 implementing the protocols in `thesaurus.compiler.services`; this is how the
 test suite runs without network access.
+
+## Search an artifact
+
+The `thesaurus_search` runtime is a separate lexical layer. It never calls
+models, embeddings, or the network, and the Artifact API itself remains
+read-only and search-free.
+
+```bash
+uv run thesaurus-search query "robtóica" --artifact ./artifacts/feria-2026
+uv run thesaurus-search query "pabell" --artifact ./artifacts/feria-2026 --mode prefix
+uv run thesaurus-search query "robótica" --artifact ./artifacts/feria-2026 --mode exact
+```
+
+**Fuzzy is the default.** Exact search must be requested explicitly:
+
+| Mode | Behavior |
+|---|---|
+| `fuzzy` (default) | Exact + prefix + bounded typo correction + concept expansion |
+| `prefix` | Exact + prefix completion, no typos |
+| `exact` | Strict token equality only |
+
+```python
+from thesaurus_search import SearchClient
+
+client = SearchClient.open("./artifacts/feria-2026")
+response = client.search("robtóica")                  # fuzzy
+response = client.search("pabell", mode="prefix")     # exact + prefix
+response = client.search("robótica", mode="exact")    # strict
+```
+
+Fuzzy matching uses trigram candidates and bounded Damerau-Levenshtein
+distance, with distance 1 allowed for tokens of 5–7 characters and distance 2
+for longer tokens. Short tokens, codes, and numbers are not expanded. Results
+are ranked with BM25 and include the exact, prefix, fuzzy, or expansion reason
+for every match.
+
+Filters include `language`, `view`, `statuses`, `field_paths`, and `form_types`.
+The CLI also exposes `thesaurus-search stats`.
 
 ## Use the reader from Python
 
@@ -309,13 +349,15 @@ MVP base implemented:
 - [x] Concepts, relations, links, views, and audit
 - [x] Atomic layered artifact writer
 - [x] Python artifact reader
+- [x] Lexical search runtime with fuzzy default, prefix, and exact modes
 - [x] Build API with jobs, progress, cancellation, and server lifecycle
 - [x] Read-only Artifact API with filtering, grouping, bundles, and export
-- [x] CLI: `build`, `build-api`, `artifact-api`, `inspect`
+- [x] CLI: `build`, `build-api`, `artifact-api`, `inspect`, `thesaurus-search`
 
-Not in the MVP: search/ranking at runtime, review UI, incremental builds,
+Not in the MVP: a search HTTP service, review UI, incremental builds,
 cross-artifact joins, persistent job storage, and artifact publication across
-hosts.
+hosts. The Artifact API deliberately does not search; `thesaurus_search` is the
+runtime consumer.
 
 See [`docs/spec.md`](docs/spec.md) for the consolidated design.
 

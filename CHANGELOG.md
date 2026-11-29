@@ -5,6 +5,21 @@ All notable changes to Thesaurus are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `thesaurus_search` runtime package and `thesaurus-search` CLI.
+- In-memory inverted index over fields, translated fields, and generated forms.
+- BM25 ranking with phrase boosts and per-field match explanations.
+- Fuzzy search by default, with trigram candidates and bounded
+  Damerau-Levenshtein matching.
+- Explicit `prefix` and `exact` search modes.
+- Concept/relation query expansion in fuzzy mode.
+- Filters by language, view, status, field path, and form type.
+- Deterministic runtime search tests for typos, prefixes, phrases, filters, and
+  CLI behavior.
+
 ## [0.1.0] - 2026-11-28
 
 First public MVP.
