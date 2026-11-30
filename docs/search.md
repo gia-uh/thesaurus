@@ -129,6 +129,10 @@ In fuzzy mode, query tokens that match concept labels can expand through:
 Expansion is depth-limited and weight-limited. It can add secondary results;
 this is the known weak point of the current small-model experiment.
 
+If concepts are disabled in the build config, the artifact has no graph and
+search falls back to fields and forms only. If forms are disabled too, search
+still indexes the original and translated field text.
+
 Disable it with:
 
 ```python

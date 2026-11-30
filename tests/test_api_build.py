@@ -149,6 +149,39 @@ def test_build_events_stream(client: TestClient) -> None:
     assert any(line.startswith("data: ") for line in lines)
 
 
+def test_build_api_passes_generation_toggles(client: TestClient) -> None:
+    config = CONFIG + """
+forms:
+  paraphrases: 0
+  queries: 0
+  terms: 0
+  answer: 0
+generation:
+  concepts: false
+  relations: false
+"""
+    response = client.post(
+        "/builds",
+        files={
+            "config": ("config.yaml", config, "text/yaml"),
+            "corpus": ("corpus.jsonl", CORPUS, "application/x-ndjson"),
+        },
+        data={"artifact_id": "empty-layers"},
+        headers=auth(),
+    )
+    assert response.status_code == 202
+    job = wait_for(client, response.json()["data"]["build_id"])
+    assert job["status"] == "succeeded", job["error"]
+    result = client.get(
+        f"/builds/{job['build_id']}/result", headers=auth()
+    ).json()["data"]
+    assert result["counts"]["forms"] == 0
+    assert result["counts"]["concepts"] == 0
+    assert result["counts"]["relations"] == 0
+    assert result["counts"]["links"] == 0
+    assert result["counts"]["documents"] == 2
+
+
 def test_build_api_reuses_incremental_cache(client: TestClient) -> None:
     first = start_build(client, artifact_id="cached")
     first_job = wait_for(client, first.json()["data"]["build_id"])

@@ -33,6 +33,12 @@ thesaurus build --config config.yaml
 | `--output DIR` | Artifact directory override |
 | `--artifact-id ID` | Artifact ID override |
 | `--overwrite` | Replace a non-empty artifact |
+| `--forms-paraphrases N` | Override `forms.paraphrases`; 0 disables it |
+| `--forms-queries N` | Override `forms.queries`; 0 disables it |
+| `--forms-terms N` | Override `forms.terms`; 0 disables it |
+| `--forms-answer N` | Override `forms.answer`; 0 disables it |
+| `--concepts/--no-concepts` | Enable/disable concept generation |
+| `--relations/--no-relations` | Enable/disable relation generation; requires concepts |
 | `--cache-dir DIR` | Incremental cache directory |
 | `--no-cache` | Disable the cache |
 | `--serve` | Start the Artifact API after building |

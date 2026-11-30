@@ -43,6 +43,15 @@ async function main() {
   );
   const fromBlob = await SearchClient.fromBundle(new Blob([buffer]));
   equal("Blob bundle input", fromBlob.stats.documents, 4);
+
+  const emptyResponse = await fetch("./fixtures/empty-layers.tar.gz");
+  const emptyClient = await SearchClient.fromBundle(emptyResponse);
+  equal("field-only forms", emptyClient.stats.forms, 0);
+  equal(
+    "field-only search",
+    emptyClient.search("robotica", { mode: "exact" }).hits[0]?.documentId,
+    "doc-1",
+  );
   equal("document count", client.stats.documents, 4);
   equal("field count", client.stats.fields, 8);
   check("term index", client.stats.terms > 0);

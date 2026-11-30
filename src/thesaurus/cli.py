@@ -60,6 +60,30 @@ def main(argv: Sequence[str] | None = None) -> int:
     build.add_argument("--output", help="Override the artifact directory.")
     build.add_argument("--artifact-id", help="Override the artifact id.")
     build.add_argument("--overwrite", action="store_true", help="Replace an existing artifact.")
+    build.add_argument(
+        "--forms-paraphrases", type=int, help="Override forms.paraphrases; 0 disables it."
+    )
+    build.add_argument(
+        "--forms-queries", type=int, help="Override forms.queries; 0 disables it."
+    )
+    build.add_argument(
+        "--forms-terms", type=int, help="Override forms.terms; 0 disables it."
+    )
+    build.add_argument(
+        "--forms-answer", type=int, help="Override forms.answer; 0 disables it."
+    )
+    build.add_argument(
+        "--concepts",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Enable or disable concept generation.",
+    )
+    build.add_argument(
+        "--relations",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Enable or disable relation generation; requires concepts.",
+    )
     cache_group = build.add_mutually_exclusive_group()
     cache_group.add_argument("--cache-dir", help="Directory for the incremental cache.")
     cache_group.add_argument(
@@ -227,6 +251,22 @@ def _build(args: argparse.Namespace) -> int:
             config.output.artifact_id = args.artifact_id
         if args.overwrite:
             config.output.overwrite = True
+        for name in ("paraphrases", "queries", "terms", "answer"):
+            value = getattr(args, f"forms_{name}")
+            if value is not None:
+                setattr(config.forms, name, value)
+        if args.concepts is not None:
+            config.generation.concepts = args.concepts
+        if args.relations is not None:
+            config.generation.relations = args.relations
+        elif args.concepts is False:
+            config.generation.relations = False
+        if config.generation.relations and not config.generation.concepts:
+            print(
+                "error: relations require concepts; use --no-relations or --concepts",
+                file=sys.stderr,
+            )
+            return 1
         if args.no_cache:
             config.cache.enabled = False
         elif args.cache_dir:

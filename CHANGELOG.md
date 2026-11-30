@@ -15,6 +15,11 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   layer and its tokens. Relations require concepts.
 - The compiler skips generation entirely when no forms or graph outputs are
   enabled.
+- CLI overrides: `--forms-paraphrases`, `--forms-queries`, `--forms-terms`,
+  `--forms-answer`, `--concepts/--no-concepts`, and
+  `--relations/--no-relations`.
+- Empty form/concept/relation/link collections remain valid and searchable in
+  the Python and JS runtimes and the Artifact API.
 
 ## [0.2.0] - 2026-11-30
 

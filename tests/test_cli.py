@@ -63,6 +63,78 @@ def test_cli_build(
     assert (project / "artifact" / "manifest.json").is_file()
 
 
+def test_cli_build_generation_flags(
+    project: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    captured = []
+
+    def factory(config):
+        captured.append(config)
+        return RealCompiler(
+            config,
+            generator=FakeGenerator(),
+            translator=FakeTranslator(),
+            embedder=FakeEmbedder(),
+        )
+
+    monkeypatch.setattr(compiler_module, "Compiler", factory)
+    code = main(
+        [
+            "build",
+            "--config",
+            str(project / "config.yaml"),
+            "--forms-paraphrases",
+            "0",
+            "--forms-queries",
+            "1",
+            "--forms-terms",
+            "0",
+            "--forms-answer",
+            "0",
+            "--no-concepts",
+            "--quiet",
+        ]
+    )
+    assert code == 0
+    _ = capsys.readouterr()
+    config = captured[0]
+    assert config.forms.paraphrases == 0
+    assert config.forms.queries == 1
+    assert config.forms.terms == 0
+    assert config.forms.answer == 0
+    assert config.generation.concepts is False
+    assert config.generation.relations is False
+
+
+def test_cli_rejects_relations_without_concepts(
+    project: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def factory(config):
+        return RealCompiler(
+            config,
+            generator=FakeGenerator(),
+            translator=FakeTranslator(),
+            embedder=FakeEmbedder(),
+        )
+
+    monkeypatch.setattr(compiler_module, "Compiler", factory)
+    code = main(
+        [
+            "build",
+            "--config",
+            str(project / "config.yaml"),
+            "--no-concepts",
+            "--relations",
+        ]
+    )
+    assert code == 1
+    assert "relations require concepts" in capsys.readouterr().err
+
+
 def test_cli_build_cache_flags(
     project: Path,
     monkeypatch: pytest.MonkeyPatch,

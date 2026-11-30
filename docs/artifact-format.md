@@ -17,6 +17,11 @@ artifact/
 
 It is the source of truth. The reader and HTTP APIs add no data and no state.
 
+Collections can be empty when generation is disabled. For example, an artifact
+built with all form counts at zero and `generation.concepts: false` has no
+forms, concepts, relations, or links, but it still has documents, fields, views,
+and audit events.
+
 ## manifest.json
 
 Contains:

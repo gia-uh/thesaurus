@@ -74,6 +74,10 @@ Returns `202` with a job:
 `serve=true` asks the Build API to start an in-process Artifact API for the
 output root and return `artifact_api_url`.
 
+Generation selection is part of the uploaded config: form counts, `concepts`,
+and `relations`. The Build API does not have separate generation flags; the
+config is the contract.
+
 ### Job endpoints
 
 | Endpoint | Purpose |
