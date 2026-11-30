@@ -9,3 +9,8 @@ __pycache__/
 /build/
 /.thesaurus-cache/
 *.egg-info/
+experiments/**/artifact/
+experiments/**/artifact-*/
+experiments/**/cache/
+experiments/**/*.tar.gz
+experiments/**/*.log

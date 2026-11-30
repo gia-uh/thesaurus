@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Thesaurus smoke test — browser</title>
+  </head>
+  <body>
+    <pre id="output">cargando bundle…</pre>
+    <script type="module">
+      import { SearchClient } from "../../js/index.js";
+
+      const output = document.getElementById("output");
+      const lines = [];
+      let failed = 0;
+
+      function check(label, actual, expected) {
+        const ok = actual === expected;
+        if (!ok) failed += 1;
+        lines.push(`${ok ? "ok  " : "FAIL"} ${label}: ${actual}`);
+      }
+
+      try {
+        const response = await fetch("./artifact.tar.gz");
+        const client = await SearchClient.fromBundle(response);
+        lines.push(
+          `bundle: ${client.stats.documents} docs, ${client.stats.fields} fields, ${client.stats.forms} forms`,
+        );
+
+        check("typo robtóica", client.search("robtóica").hits[0]?.documentId, "doc-1");
+        check(
+          "paneles solares",
+          client.search("paneles solares", { mode: "exact" }).hits[0]?.documentId,
+          "doc-2",
+        );
+        check(
+          "english robotics",
+          client.search("robotics", { mode: "fuzzy", language: "en" }).hits[0]
+            ?.documentId,
+          "doc-1",
+        );
+      } catch (error) {
+        failed += 1;
+        lines.push(`FAIL uncaught: ${error.stack || error}`);
+      }
+
+      const summary = failed ? `FAIL ${failed}` : `PASS 3/3`;
+      output.textContent = `${lines.join("\n")}\n\n${summary}`;
+      document.documentElement.dataset.result = failed ? "failed" : "passed";
+    </script>
+  </body>
+</html>

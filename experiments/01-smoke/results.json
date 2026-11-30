@@ -1,0 +1,567 @@
+{
+  "artifact": "/home/yudivian/Workspace/thesaurus/experiments/01-smoke/artifact",
+  "documents": 8,
+  "fields": 16,
+  "forms": 153,
+  "units": 185,
+  "terms": 189,
+  "query_count": 13,
+  "top1": 13,
+  "top5": 13,
+  "mrr": 1.0,
+  "avg_ms": 0.203,
+  "p95_ms": 0.322,
+  "rows": [
+    {
+      "id": "exact-robotica",
+      "query": "robótica",
+      "mode": "exact",
+      "language": null,
+      "expected": [
+        "doc-1"
+      ],
+      "ids": [
+        "doc-1"
+      ],
+      "rank": 1,
+      "top1": true,
+      "top5": true,
+      "ms": 0.177,
+      "terms": [
+        {
+          "term": "robotica",
+          "reason": "exact",
+          "edit_distance": null
+        }
+      ]
+    },
+    {
+      "id": "exact-paneles",
+      "query": "paneles solares",
+      "mode": "exact",
+      "language": null,
+      "expected": [
+        "doc-2"
+      ],
+      "ids": [
+        "doc-2"
+      ],
+      "rank": 1,
+      "top1": true,
+      "top5": true,
+      "ms": 0.136,
+      "terms": [
+        {
+          "term": "paneles",
+          "reason": "exact",
+          "edit_distance": null
+        },
+        {
+          "term": "solares",
+          "reason": "exact",
+          "edit_distance": null
+        }
+      ]
+    },
+    {
+      "id": "exact-salud",
+      "query": "salud comunitaria",
+      "mode": "exact",
+      "language": null,
+      "expected": [
+        "doc-6"
+      ],
+      "ids": [
+        "doc-6"
+      ],
+      "rank": 1,
+      "top1": true,
+      "top5": true,
+      "ms": 0.106,
+      "terms": [
+        {
+          "term": "comunitaria",
+          "reason": "exact",
+          "edit_distance": null
+        },
+        {
+          "term": "salud",
+          "reason": "exact",
+          "edit_distance": null
+        }
+      ]
+    },
+    {
+      "id": "exact-agricultura",
+      "query": "agricultura urbana",
+      "mode": "exact",
+      "language": null,
+      "expected": [
+        "doc-8",
+        "doc-5"
+      ],
+      "ids": [
+        "doc-8",
+        "doc-5"
+      ],
+      "rank": 1,
+      "top1": true,
+      "top5": true,
+      "ms": 0.091,
+      "terms": [
+        {
+          "term": "agricultura",
+          "reason": "exact",
+          "edit_distance": null
+        },
+        {
+          "term": "urbana",
+          "reason": "exact",
+          "edit_distance": null
+        }
+      ]
+    },
+    {
+      "id": "typo-robotica",
+      "query": "robtóica",
+      "mode": "fuzzy",
+      "language": null,
+      "expected": [
+        "doc-1"
+      ],
+      "ids": [
+        "doc-1"
+      ],
+      "rank": 1,
+      "top1": true,
+      "top5": true,
+      "ms": 0.208,
+      "terms": [
+        {
+          "term": "robotica",
+          "reason": "fuzzy",
+          "edit_distance": 1
+        }
+      ],
+      "comparison_mode": "exact",
+      "comparison_ids": []
+    },
+    {
+      "id": "typo-drones",
+      "query": "drons",
+      "mode": "fuzzy",
+      "language": null,
+      "expected": [
+        "doc-1"
+      ],
+      "ids": [
+        "doc-1"
+      ],
+      "rank": 1,
+      "top1": true,
+      "top5": true,
+      "ms": 0.178,
+      "terms": [
+        {
+          "term": "drones",
+          "reason": "fuzzy",
+          "edit_distance": 1
+        },
+        {
+          "term": "drone",
+          "reason": "fuzzy",
+          "edit_distance": 1
+        }
+      ],
+      "comparison_mode": "exact",
+      "comparison_ids": []
+    },
+    {
+      "id": "typo-energia",
+      "query": "enerjia solar",
+      "mode": "fuzzy",
+      "language": null,
+      "expected": [
+        "doc-2"
+      ],
+      "ids": [
+        "doc-2"
+      ],
+      "rank": 1,
+      "top1": true,
+      "top5": true,
+      "ms": 0.347,
+      "terms": [
+        {
+          "term": "solar",
+          "reason": "exact",
+          "edit_distance": null
+        },
+        {
+          "term": "solares",
+          "reason": "prefix",
+          "edit_distance": null
+        },
+        {
+          "term": "fotovoltaicos",
+          "reason": "expansion",
+          "edit_distance": null
+        },
+        {
+          "term": "paneles",
+          "reason": "expansion",
+          "edit_distance": null
+        },
+        {
+          "term": "energia",
+          "reason": "fuzzy",
+          "edit_distance": 1
+        },
+        {
+          "term": "batteries",
+          "reason": "expansion",
+          "edit_distance": null
+        },
+        {
+          "term": "panels",
+          "reason": "expansion",
+          "edit_distance": null
+        },
+        {
+          "term": "photovoltaic",
+          "reason": "expansion",
+          "edit_distance": null
+        },
+        {
+          "term": "baterias",
+          "reason": "expansion",
+          "edit_distance": null
+        },
+        {
+          "term": "energy",
+          "reason": "expansion",
+          "edit_distance": null
+        },
+        {
+          "term": "renewable",
+          "reason": "expansion",
+          "edit_distance": null
+        }
+      ],
+      "comparison_mode": "exact",
+      "comparison_ids": [
+        "doc-2"
+      ]
+    },
+    {
+      "id": "semantic-robots",
+      "query": "dónde hay robots",
+      "mode": "fuzzy",
+      "language": null,
+      "expected": [
+        "doc-1"
+      ],
+      "ids": [
+        "doc-1",
+        "doc-5"
+      ],
+      "rank": 1,
+      "top1": true,
+      "top5": true,
+      "ms": 0.263,
+      "terms": [
+        {
+          "term": "donde",
+          "reason": "exact",
+          "edit_distance": null
+        },
+        {
+          "term": "hay",
+          "reason": "exact",
+          "edit_distance": null
+        },
+        {
+          "term": "robots",
+          "reason": "exact",
+          "edit_distance": null
+        },
+        {
+          "term": "robot",
+          "reason": "fuzzy",
+          "edit_distance": 1
+        },
+        {
+          "term": "automation",
+          "reason": "expansion",
+          "edit_distance": null
+        },
+        {
+          "term": "automatizacion",
+          "reason": "expansion",
+          "edit_distance": null
+        },
+        {
+          "term": "demonstrations",
+          "reason": "expansion",
+          "edit_distance": null
+        },
+        {
+          "term": "drones",
+          "reason": "expansion",
+          "edit_distance": null
+        },
+        {
+          "term": "surveillance",
+          "reason": "expansion",
+          "edit_distance": null
+        },
+        {
+          "term": "vigilancia",
+          "reason": "expansion",
+          "edit_distance": null
+        }
+      ]
+    },
+    {
+      "id": "semantic-productos",
+      "query": "productos locales",
+      "mode": "fuzzy",
+      "language": null,
+      "expected": [
+        "doc-5"
+      ],
+      "ids": [
+        "doc-5"
+      ],
+      "rank": 1,
+      "top1": true,
+      "top5": true,
+      "ms": 0.191,
+      "terms": [
+        {
+          "term": "locales",
+          "reason": "exact",
+          "edit_distance": null
+        },
+        {
+          "term": "productos",
+          "reason": "exact",
+          "edit_distance": null
+        },
+        {
+          "term": "products",
+          "reason": "fuzzy",
+          "edit_distance": 1
+        },
+        {
+          "term": "feria",
+          "reason": "expansion",
+          "edit_distance": null
+        }
+      ]
+    },
+    {
+      "id": "semantic-musica",
+      "query": "música cubana",
+      "mode": "fuzzy",
+      "language": null,
+      "expected": [
+        "doc-7"
+      ],
+      "ids": [
+        "doc-7",
+        "doc-4"
+      ],
+      "rank": 1,
+      "top1": true,
+      "top5": true,
+      "ms": 0.322,
+      "terms": [
+        {
+          "term": "cubana",
+          "reason": "exact",
+          "edit_distance": null
+        },
+        {
+          "term": "musica",
+          "reason": "exact",
+          "edit_distance": null
+        },
+        {
+          "term": "cuban",
+          "reason": "fuzzy",
+          "edit_distance": 1
+        },
+        {
+          "term": "cubano",
+          "reason": "fuzzy",
+          "edit_distance": 1
+        },
+        {
+          "term": "music",
+          "reason": "fuzzy",
+          "edit_distance": 1
+        },
+        {
+          "term": "trova",
+          "reason": "expansion",
+          "edit_distance": null
+        },
+        {
+          "term": "concierto",
+          "reason": "expansion",
+          "edit_distance": null
+        },
+        {
+          "term": "son",
+          "reason": "expansion",
+          "edit_distance": null
+        }
+      ]
+    },
+    {
+      "id": "phrase-ia",
+      "query": "\"inteligencia artificial\"",
+      "mode": "exact",
+      "language": null,
+      "expected": [
+        "doc-3"
+      ],
+      "ids": [
+        "doc-3"
+      ],
+      "rank": 1,
+      "top1": true,
+      "top5": true,
+      "ms": 0.094,
+      "terms": [
+        {
+          "term": "artificial",
+          "reason": "exact",
+          "edit_distance": null
+        },
+        {
+          "term": "inteligencia",
+          "reason": "exact",
+          "edit_distance": null
+        }
+      ]
+    },
+    {
+      "id": "english-robotics",
+      "query": "robotics",
+      "mode": "fuzzy",
+      "language": "en",
+      "expected": [
+        "doc-1"
+      ],
+      "ids": [
+        "doc-1"
+      ],
+      "rank": 1,
+      "top1": true,
+      "top5": true,
+      "ms": 0.218,
+      "terms": [
+        {
+          "term": "robotics",
+          "reason": "exact",
+          "edit_distance": null
+        },
+        {
+          "term": "robotica",
+          "reason": "fuzzy",
+          "edit_distance": 1
+        },
+        {
+          "term": "drone",
+          "reason": "expansion",
+          "edit_distance": null
+        },
+        {
+          "term": "pavilion",
+          "reason": "expansion",
+          "edit_distance": null
+        }
+      ]
+    },
+    {
+      "id": "english-solar",
+      "query": "solar panels",
+      "mode": "fuzzy",
+      "language": "en",
+      "expected": [
+        "doc-2"
+      ],
+      "ids": [
+        "doc-2"
+      ],
+      "rank": 1,
+      "top1": true,
+      "top5": true,
+      "ms": 0.302,
+      "terms": [
+        {
+          "term": "panels",
+          "reason": "exact",
+          "edit_distance": null
+        },
+        {
+          "term": "solar",
+          "reason": "exact",
+          "edit_distance": null
+        },
+        {
+          "term": "solares",
+          "reason": "prefix",
+          "edit_distance": null
+        },
+        {
+          "term": "fotovoltaicos",
+          "reason": "expansion",
+          "edit_distance": null
+        },
+        {
+          "term": "paneles",
+          "reason": "fuzzy",
+          "edit_distance": 1
+        },
+        {
+          "term": "panel",
+          "reason": "fuzzy",
+          "edit_distance": 1
+        },
+        {
+          "term": "batteries",
+          "reason": "expansion",
+          "edit_distance": null
+        },
+        {
+          "term": "energy",
+          "reason": "expansion",
+          "edit_distance": null
+        },
+        {
+          "term": "photovoltaic",
+          "reason": "expansion",
+          "edit_distance": null
+        },
+        {
+          "term": "solutions",
+          "reason": "expansion",
+          "edit_distance": null
+        },
+        {
+          "term": "baterias",
+          "reason": "expansion",
+          "edit_distance": null
+        },
+        {
+          "term": "renewable",
+          "reason": "expansion",
+          "edit_distance": null
+        }
+      ]
+    }
+  ]
+}

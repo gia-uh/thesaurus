@@ -1,0 +1,85 @@
+[
+  {
+    "id": "exact-robotica",
+    "query": "robótica",
+    "mode": "exact",
+    "expected": ["doc-1"]
+  },
+  {
+    "id": "exact-paneles",
+    "query": "paneles solares",
+    "mode": "exact",
+    "expected": ["doc-2"]
+  },
+  {
+    "id": "exact-salud",
+    "query": "salud comunitaria",
+    "mode": "exact",
+    "expected": ["doc-6"]
+  },
+  {
+    "id": "exact-agricultura",
+    "query": "agricultura urbana",
+    "mode": "exact",
+    "expected": ["doc-8", "doc-5"]
+  },
+  {
+    "id": "typo-robotica",
+    "query": "robtóica",
+    "mode": "fuzzy",
+    "expected": ["doc-1"],
+    "compare_mode": "exact"
+  },
+  {
+    "id": "typo-drones",
+    "query": "drons",
+    "mode": "fuzzy",
+    "expected": ["doc-1"],
+    "compare_mode": "exact"
+  },
+  {
+    "id": "typo-energia",
+    "query": "enerjia solar",
+    "mode": "fuzzy",
+    "expected": ["doc-2"],
+    "compare_mode": "exact"
+  },
+  {
+    "id": "semantic-robots",
+    "query": "dónde hay robots",
+    "mode": "fuzzy",
+    "expected": ["doc-1"]
+  },
+  {
+    "id": "semantic-productos",
+    "query": "productos locales",
+    "mode": "fuzzy",
+    "expected": ["doc-5"]
+  },
+  {
+    "id": "semantic-musica",
+    "query": "música cubana",
+    "mode": "fuzzy",
+    "expected": ["doc-7"]
+  },
+  {
+    "id": "phrase-ia",
+    "query": "\"inteligencia artificial\"",
+    "mode": "exact",
+    "expected": ["doc-3"]
+  },
+  {
+    "id": "english-robotics",
+    "query": "robotics",
+    "mode": "fuzzy",
+    "expected": ["doc-1"],
+    "language": "en"
+  },
+  {
+    "id": "english-solar",
+    "query": "solar panels",
+    "mode": "fuzzy",
+    "expected": ["doc-2"],
+    "language": "en"
+  }
+]
