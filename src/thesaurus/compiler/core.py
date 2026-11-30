@@ -399,7 +399,7 @@ class Compiler:
                 context = self._context.build(unit.record, unit.field.path, unit.text)
                 translated = await self._translator.translate(
                     TranslationRequest(
-                        texts={unit.field.id: self._clip(unit.text)},
+                        texts={"text": self._clip(unit.text)},
                         source_language=unit.field.language,
                         target_language=target,
                         context=context,
@@ -407,7 +407,7 @@ class Compiler:
                         preserve=self.config.translation.preserve,
                     )
                 )
-                return unit, translated[unit.field.id]
+                return unit, translated["text"]
 
         results = await asyncio.gather(
             *(run(unit, target) for unit, target in jobs), return_exceptions=True
@@ -542,7 +542,10 @@ class Compiler:
         async def translate_forms(
             selection: _Selection, target: str
         ) -> tuple[_Selection, str, dict[str, str]]:
-            texts = {form.id: form.text for form in selection.forms}
+            texts = {
+                f"text{index}": form.text
+                for index, form in enumerate(selection.forms)
+            }
             async with semaphore:
                 self._check_cancel(cancel_event)
                 context = self._context.build(
@@ -577,35 +580,40 @@ class Compiler:
                 )
                 continue
             source_selection, target_language, translated = result
-            forms = [
-                Form(
-                    id=stable_id(
-                        "form",
-                        form.field_id,
-                        target_language,
-                        form.type,
-                        normalize(translated[form.id]),
-                    ),
-                    field_id=form.field_id,
-                    document_id=form.document_id,
-                    language=target_language,
-                    type=form.type,
-                    text=translated[form.id],
-                    normalized=normalize(translated[form.id]),
-                    evidence=form.text,
-                    scores=form.scores.model_copy(),
-                    provenance=Provenance(
-                        method="translation",
-                        model=self.config.models.llm,
-                        config_hash=self._config_hash,
-                        source_language=source_selection.unit.field.language,
-                        translated_from=source_selection.unit.field.language,
-                    ),
-                    status=Status.PROPOSED,
+            forms = []
+            for index, form in enumerate(source_selection.forms):
+                key = f"text{index}"
+                text = translated.get(key)
+                if not text:
+                    continue
+                normalized = normalize(text)
+                forms.append(
+                    Form(
+                        id=stable_id(
+                            "form",
+                            form.field_id,
+                            target_language,
+                            form.type,
+                            normalized,
+                        ),
+                        field_id=form.field_id,
+                        document_id=form.document_id,
+                        language=target_language,
+                        type=form.type,
+                        text=text,
+                        normalized=normalized,
+                        evidence=form.text,
+                        scores=form.scores.model_copy(),
+                        provenance=Provenance(
+                            method="translation",
+                            model=self.config.models.llm,
+                            config_hash=self._config_hash,
+                            source_language=source_selection.unit.field.language,
+                            translated_from=source_selection.unit.field.language,
+                        ),
+                        status=Status.PROPOSED,
+                    )
                 )
-                for form in source_selection.forms
-                if translated.get(form.id)
-            ]
             translated_selections.append(_Selection(source_selection.unit, forms))
         return translated_selections
 

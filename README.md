@@ -62,6 +62,16 @@ models:
 API keys are read from the environment named by `models.api_key_env`. They are
 never written to the artifact.
 
+For the loaded LM Studio models, use `config.lmstudio.yaml`:
+
+```bash
+export LMSTUDIO_API_KEY=lm-studio
+uv run thesaurus build --config config.lmstudio.yaml
+```
+
+LM Studio does not require a real key, but the OpenAI client requires a non-empty
+value.
+
 CLI flags override the config:
 
 ```bash

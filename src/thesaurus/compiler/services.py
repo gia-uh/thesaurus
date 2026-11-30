@@ -189,11 +189,27 @@ class LingoTranslator:
             messages,
             temperature=0,
         )
-        translated = {
-            item.key: item.text.strip()
-            for item in batch.items
-            if item.key in request.texts and item.text.strip()
+        translated: dict[str, str] = {}
+        by_source = {
+            source: key for key, source in request.texts.items() if source
         }
+        for item in batch.items:
+            text = item.text.strip()
+            if not text:
+                continue
+            key = item.key if item.key in request.texts else by_source.get(item.key)
+            if key is not None and key not in translated:
+                translated[key] = text
+
+        missing = set(request.texts) - set(translated)
+        # Small models sometimes echo the source text as the key. If the
+        # cardinality matches, preserve order as a final fallback.
+        if missing and len(batch.items) == len(request.texts):
+            for key, item in zip(request.texts, batch.items, strict=True):
+                text = item.text.strip()
+                if key in missing and text:
+                    translated[key] = text
+
         missing = set(request.texts) - set(translated)
         if missing:
             raise ValueError(f"translation omitted keys: {sorted(missing)}")
