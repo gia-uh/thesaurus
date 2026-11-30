@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Thesaurus browser search</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 900px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        line-height: 1.45;
+      }
+      fieldset {
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        margin-bottom: 1rem;
+      }
+      input,
+      select,
+      button {
+        font: inherit;
+        padding: 0.4rem;
+        margin: 0.2rem;
+      }
+      #query {
+        width: 60%;
+      }
+      article {
+        border-bottom: 1px solid #eee;
+        padding: 0.8rem 0;
+      }
+      .score {
+        color: #666;
+        font-size: 0.85rem;
+      }
+      .reasons {
+        color: #555;
+        font-size: 0.85rem;
+      }
+      .error {
+        color: #a00;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Thesaurus browser search</h1>
+    <p>
+      Selecciona un bundle <code>.tar.gz</code> exportado con
+      <code>thesaurus export</code>. La búsqueda ocurre en el browser.
+    </p>
+
+    <fieldset>
+      <legend>Bundle</legend>
+      <input id="bundle" type="file" accept=".gz,.tgz,application/gzip" />
+      <span id="bundle-info"></span>
+    </fieldset>
+
+    <fieldset>
+      <legend>Consulta</legend>
+      <input id="query" value="robtóica" />
+      <select id="mode">
+        <option value="fuzzy">fuzzy</option>
+        <option value="prefix">prefix</option>
+        <option value="exact">exact</option>
+      </select>
+      <input id="language" placeholder="idioma (es, en…)" size="8" />
+      <button id="search">Buscar</button>
+    </fieldset>
+
+    <div id="status"></div>
+    <section id="results"></section>
+
+    <script type="module">
+      import { SearchClient } from "../js/index.js";
+
+      const bundleInput = document.getElementById("bundle");
+      const bundleInfo = document.getElementById("bundle-info");
+      const queryInput = document.getElementById("query");
+      const modeInput = document.getElementById("mode");
+      const languageInput = document.getElementById("language");
+      const status = document.getElementById("status");
+      const results = document.getElementById("results");
+      const searchButton = document.getElementById("search");
+      let client = null;
+
+      bundleInput.addEventListener("change", async () => {
+        const file = bundleInput.files[0];
+        if (!file) return;
+        status.textContent = "Cargando bundle…";
+        results.replaceChildren();
+        try {
+          client = await SearchClient.fromBundle(file);
+          bundleInfo.textContent =
+            ` ${client.stats.documents} documentos, ${client.stats.fields} campos, ` +
+            `${client.stats.forms} formas`;
+          status.textContent = "";
+        } catch (error) {
+          client = null;
+          status.className = "error";
+          status.textContent = `Error al cargar el bundle: ${error.message}`;
+        }
+      });
+
+      searchButton.addEventListener("click", () => {
+        if (!client) {
+          status.className = "error";
+          status.textContent = "Carga un bundle primero.";
+          return;
+        }
+        status.className = "";
+        status.textContent = "";
+        results.replaceChildren();
+        const response = client.search(queryInput.value, {
+          mode: modeInput.value,
+          language: languageInput.value || undefined,
+          limit: 10,
+        });
+        status.textContent =
+          `${response.total} resultado(s) en ${response.tookMs.toFixed(2)} ms ` +
+          `(modo ${response.mode})`;
+
+        for (const hit of response.hits) {
+          const article = document.createElement("article");
+          const title = document.createElement("strong");
+          title.textContent = hit.documentId;
+          const score = document.createElement("span");
+          score.className = "score";
+          score.textContent = ` score=${hit.score.toFixed(3)} lang=${hit.language}`;
+          article.append(title, score);
+          for (const field of hit.fields.slice(0, 3)) {
+            const p = document.createElement("div");
+            p.textContent = `${field.path}: ${field.text}`;
+            article.append(p);
+            if (field.reasons.length) {
+              const reasons = document.createElement("div");
+              reasons.className = "reasons";
+              reasons.textContent = field.reasons.join(", ");
+              article.append(reasons);
+            }
+          }
+          results.append(article);
+        }
+      });
+    </script>
+  </body>
+</html>

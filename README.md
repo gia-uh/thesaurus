@@ -32,6 +32,20 @@ They are different FastAPI applications with different routes, auth, and
 lifecycle. The Build API never proxies artifact routes. The Artifact API never
 runs the compiler.
 
+## Documentation
+
+| Guide | Contents |
+|---|---|
+| [Quickstart](https://github.com/gia-uh/thesaurus/blob/main/docs/quickstart.md) | Install, build, validate, search, serve |
+| [Configuration](https://github.com/gia-uh/thesaurus/blob/main/docs/configuration.md) | Every config section and default |
+| [CLI](https://github.com/gia-uh/thesaurus/blob/main/docs/cli.md) | Commands and options |
+| [Python API](https://github.com/gia-uh/thesaurus/blob/main/docs/python-api.md) | Compiler, reader, search |
+| [HTTP API](https://github.com/gia-uh/thesaurus/blob/main/docs/http-api.md) | Build API and Artifact API |
+| [Artifact format](https://github.com/gia-uh/thesaurus/blob/main/docs/artifact-format.md) | Layers, IDs, bundles |
+| [Search](https://github.com/gia-uh/thesaurus/blob/main/docs/search.md) | Fuzzy, prefix, exact, ranking |
+| [Troubleshooting](https://github.com/gia-uh/thesaurus/blob/main/docs/troubleshooting.md) | Common failures |
+| [Examples](https://github.com/gia-uh/thesaurus/blob/main/examples/README.md) | Runnable scripts and browser demo |
+
 ## Install
 
 From PyPI:
@@ -205,7 +219,7 @@ required.
 ```
 
 It implements the same modes, BM25 ranking, concept expansion, filters, and
-result explanations as the Python runtime. See [`js/README.md`](js/README.md)
+result explanations as the Python runtime. See [`js/README.md`](https://github.com/gia-uh/thesaurus/blob/main/js/README.md)
 for the API and the browser test page.
 
 ## Use the reader from Python
@@ -425,7 +439,7 @@ fields and metadata.
 
 ## Configuration
 
-See [`config.example.yaml`](config.example.yaml). Semantic layers (concepts,
+See [`config.example.yaml`](https://github.com/gia-uh/thesaurus/blob/main/config.example.yaml). Semantic layers (concepts,
 relations, views) are artifact data, not configuration.
 
 An optional glossary is a YAML mapping from a source term to its translations:
@@ -479,12 +493,12 @@ persistent job storage, and automatic publication/registries. The portable
 artifact bundle is the supported transport. The Artifact API deliberately does
 not search; `thesaurus_search` is the runtime consumer.
 
-See [`docs/spec.md`](docs/spec.md) for the consolidated design.
+See [`docs/spec.md`](https://github.com/gia-uh/thesaurus/blob/main/docs/spec.md) for the consolidated design.
 
 ## License
 
-MIT. See [`LICENSE`](LICENSE).
+MIT. See [`LICENSE`](https://github.com/gia-uh/thesaurus/blob/main/LICENSE).
 
 ## Changelog
 
-See [`CHANGELOG.md`](CHANGELOG.md).
+See [`CHANGELOG.md`](https://github.com/gia-uh/thesaurus/blob/main/CHANGELOG.md).
