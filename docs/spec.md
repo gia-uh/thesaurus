@@ -196,14 +196,18 @@ Context assembly is deterministic. No extra model call is made to summarize.
 
 ### 4.5 Generation
 
-One structured LLM call per field and language requests:
+One structured LLM call per field and language requests only the enabled
+outputs:
 
-- paraphrases
-- realistic search queries
-- key terms
-- one short answer
-- concepts mentioned in the field
-- typed relations between those concepts
+- paraphrases (disabled by `forms.paraphrases: 0`)
+- realistic search queries (`forms.queries`)
+- key terms (`forms.terms`)
+- one short answer (`forms.answer`)
+- concepts mentioned in the field (`generation.concepts`)
+- typed relations between those concepts (`generation.relations`)
+
+Disabled fields are removed from the response schema and prompt. Relations
+require concepts. If nothing is enabled, generation is skipped.
 
 The prompt forbids invented facts, dates, prices, and names. Output is cleaned,
 deduplicated, length-capped, and never allowed to replace the source field.

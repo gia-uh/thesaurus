@@ -427,6 +427,11 @@ directory is what the Artifact API mounts.
 6. Concepts are merged, relations deduplicated, and fields/forms linked.
 7. Views, audit events, and the layered artifact are written atomically.
 
+A zero form count removes that type from the LLM response schema and prompt. The
+`generation.concepts` and `generation.relations` switches remove the graph layer
+and its tokens; relations require concepts. If no forms or graph outputs are
+enabled, generation is skipped entirely.
+
 Translation strategies:
 
 - `translate_source` (default): translate the field, then generate per language.

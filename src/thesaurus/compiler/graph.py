@@ -47,6 +47,7 @@ def build_graph(
     *,
     model: str,
     config_hash: str,
+    include_relations: bool = True,
 ) -> Graph:
     """Merge mentions into deduplicated concepts, relations, and links."""
     provenance = Provenance(method="llm", model=model, config_hash=config_hash)
@@ -90,7 +91,7 @@ def build_graph(
         )
 
     relations: dict[str, Relation] = {}
-    for mention in relation_mentions:
+    for mention in relation_mentions if include_relations else []:
         language = mention.language
         source_id = stable_id("concept", language, normalize(mention.source))
         target_id = stable_id("concept", language, normalize(mention.target))
@@ -104,6 +105,13 @@ def build_graph(
             weight=1.0,
             context=mention.field_id,
             provenance=provenance,
+        )
+
+    if not include_relations:
+        return Graph(
+            concepts=sorted(concepts.values(), key=lambda item: item.id),
+            relations=[],
+            links=sorted(links.values(), key=lambda item: item.id),
         )
 
     # Co-occurrence creates weak related edges that survive even when the model

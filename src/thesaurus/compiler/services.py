@@ -15,10 +15,11 @@ from thesaurus.compiler.schemas import (
     GenerationRequest,
     TranslationBatch,
     TranslationRequest,
+    candidate_model,
 )
 from thesaurus.config import CompilerConfig
 
-GENERATOR_PROMPT_VERSION = 1
+GENERATOR_PROMPT_VERSION = 2
 TRANSLATOR_PROMPT_VERSION = 1
 
 GENERATOR_SYSTEM = """\
@@ -108,6 +109,22 @@ class LingoGenerator:
 
     async def generate(self, request: GenerationRequest) -> GeneratedCandidates:
         counts = request.counts
+        enabled: list[str] = []
+        if counts.get("paraphrase", 0) > 0:
+            enabled.append("paraphrases")
+        if counts.get("query", 0) > 0:
+            enabled.append("queries")
+        if counts.get("term", 0) > 0:
+            enabled.append("terms")
+        if counts.get("answer", 0) > 0:
+            enabled.append("answer")
+        if request.include_concepts:
+            enabled.append("concepts")
+            if request.include_relations:
+                enabled.append("relations")
+        if not enabled:
+            return GeneratedCandidates()
+
         prompt = [
             f"Language: {request.language}",
             f"Field: {request.field_path}",
@@ -120,31 +137,45 @@ class LingoGenerator:
             prompt.extend(["", "Document context:", request.context])
         if request.metadata:
             prompt.extend(["", f"Metadata: {request.metadata}"])
-        prompt.extend(
-            [
-                "",
-                "Return:",
-                f"- paraphrases: up to {counts.get('paraphrase', 3)}",
-                f"- queries: up to {counts.get('query', 3)}",
-                f"- terms: up to {counts.get('term', 5)}",
-                f"- answer: {'one short answer' if counts.get('answer', 0) else 'null'}",
-                "- concepts: canonical domain concepts mentioned in the field",
+        requested: list[str] = [""]
+        requested.append("Return only these fields:")
+        if "paraphrases" in enabled:
+            requested.append(f"- paraphrases: up to {counts.get('paraphrase', 0)}")
+        if "queries" in enabled:
+            requested.append(f"- queries: up to {counts.get('query', 0)}")
+        if "terms" in enabled:
+            requested.append(f"- terms: up to {counts.get('term', 0)}")
+        if "answer" in enabled:
+            requested.append("- answer: one short answer")
+        if "concepts" in enabled:
+            requested.append(
+                "- concepts: canonical domain concepts mentioned in the field"
+            )
+        if "relations" in enabled:
+            requested.append(
                 "- relations: typed relations between those concepts "
-                "(equivalent, paraphrase, abbreviation, broader, narrower, related)",
+                "(equivalent, paraphrase, abbreviation, broader, narrower, related)"
+            )
+        requested.extend(
+            [
                 "",
                 f"Keep every generated text under {request.max_chars} characters.",
             ]
         )
+        prompt.extend(requested)
         messages = [
             Message.system(GENERATOR_SYSTEM),
             Message.user("\n".join(line for line in prompt if line != "")),
         ]
         result = await self._llm.create(
-            GeneratedCandidates,
+            candidate_model(tuple(enabled)),
             messages,
             temperature=self._config.generation.temperature,
         )
-        return _clean(result, request.max_chars)
+        return _clean(
+            GeneratedCandidates(**result.model_dump()),
+            request.max_chars,
+        )
 
 
 class LingoTranslator:

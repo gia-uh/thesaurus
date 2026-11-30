@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import lru_cache
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, create_model
 
 from thesaurus.types import RelationType
 
@@ -35,6 +36,25 @@ class GeneratedCandidates(BaseModel):
     relations: list[GeneratedRelation] = Field(default_factory=list)
 
 
+@lru_cache(maxsize=32)
+def candidate_model(enabled: tuple[str, ...]) -> type[BaseModel]:
+    """Build a response model containing only the requested output fields."""
+    fields: dict[str, tuple] = {}
+    if "paraphrases" in enabled:
+        fields["paraphrases"] = (list[str], Field(default_factory=list))
+    if "queries" in enabled:
+        fields["queries"] = (list[str], Field(default_factory=list))
+    if "terms" in enabled:
+        fields["terms"] = (list[str], Field(default_factory=list))
+    if "answer" in enabled:
+        fields["answer"] = (str | None, None)
+    if "concepts" in enabled:
+        fields["concepts"] = (list[GeneratedConcept], Field(default_factory=list))
+    if "relations" in enabled:
+        fields["relations"] = (list[GeneratedRelation], Field(default_factory=list))
+    return create_model("GeneratedCandidatesResponse", **fields)
+
+
 class TranslatedText(BaseModel):
     """One translated string, keyed by the caller."""
 
@@ -61,6 +81,8 @@ class GenerationRequest:
     metadata: dict[str, object] = field(default_factory=dict)
     counts: dict[str, int] = field(default_factory=dict)
     max_chars: int = 500
+    include_concepts: bool = True
+    include_relations: bool = True
 
 
 @dataclass(slots=True)

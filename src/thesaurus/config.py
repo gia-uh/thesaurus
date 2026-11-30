@@ -103,6 +103,14 @@ class GenerationConfig(BaseModel):
     retries: int = Field(default=2, ge=0)
     max_field_chars: int = Field(default=8000, gt=0)
     max_form_chars: int = Field(default=500, gt=0)
+    concepts: bool = True
+    relations: bool = True
+
+    @model_validator(mode="after")
+    def _relations_require_concepts(self) -> GenerationConfig:
+        if self.relations and not self.concepts:
+            raise ValueError("generation.relations requires generation.concepts")
+        return self
 
 
 class ThresholdConfig(BaseModel):

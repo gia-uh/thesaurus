@@ -95,7 +95,9 @@ forms:
   answer: 1
 ```
 
-Maximum selected forms per field and language. Zero disables a type.
+Maximum selected forms per field and language. Zero disables the type both in
+the model response schema and in selection, so no tokens are spent asking for
+it.
 
 ## generation
 
@@ -107,10 +109,17 @@ generation:
   retries: 2
   max_field_chars: 8000
   max_form_chars: 500
+  concepts: true
+  relations: true
 ```
 
 `candidate_multiplier` asks the model for more candidates than the final target.
 `max_concurrency` controls parallel model calls. Lower it for local models.
+
+`concepts` and `relations` control the graph layer. Disabling them removes those
+fields from the LLM response schema and skips graph construction. `relations`
+requires `concepts`. If every form count is zero and both graph flags are false,
+the compiler skips generation entirely.
 
 ## selection
 

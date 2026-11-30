@@ -236,11 +236,16 @@ class Compiler:
         self._check_cancel(cancel_event)
 
         await self._emit(progress, "graph", 0.86, "building concepts and relations")
+        include_concepts = self.config.generation.concepts
+        include_relations = self.config.generation.relations
         graph = build_graph(
-            self._concept_mentions(generated),
-            self._relation_mentions(generated),
+            self._concept_mentions(generated) if include_concepts else [],
+            self._relation_mentions(generated)
+            if include_concepts and include_relations
+            else [],
             model=self.config.models.llm,
             config_hash=self._config_hash,
+            include_relations=include_relations,
         )
         links = graph.links + link_forms(
             forms,
@@ -638,6 +643,11 @@ class Compiler:
             "term": self.config.forms.terms * multiplier,
             "answer": self.config.forms.answer * multiplier,
         }
+        include_concepts = self.config.generation.concepts
+        include_relations = self.config.generation.relations
+        if not any(counts.values()) and not (include_concepts or include_relations):
+            await self._emit(progress, "generate", 0.64, "generation disabled")
+            return []
 
         async def run(unit: _Unit) -> GeneratedCandidates:
             async with semaphore:
@@ -654,6 +664,8 @@ class Compiler:
                         metadata=unit.record.metadata,
                         counts=counts,
                         max_chars=self.config.generation.max_form_chars,
+                        include_concepts=include_concepts,
+                        include_relations=include_relations,
                     )
                 )
 

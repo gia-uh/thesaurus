@@ -1,0 +1,106 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from tests.fakes import (
+    FakeEmbedder,
+    FakeGenerator,
+    FakeTranslator,
+    build_config,
+)
+from thesaurus import Artifact
+from thesaurus.compiler import Compiler
+from thesaurus.compiler.schemas import candidate_model
+from thesaurus.models import Record
+from thesaurus.types import FormType
+
+
+def one_record() -> list[Record]:
+    return [
+        Record(
+            id="doc-1",
+            language="es",
+            fields={"title": "Robótica y drones"},
+        )
+    ]
+
+
+async def test_all_generation_can_be_disabled(tmp_path: Path) -> None:
+    config = build_config(
+        tmp_path,
+        languages={"source": "es", "targets": []},
+        forms={"paraphrases": 0, "queries": 0, "terms": 0, "answer": 0},
+        generation={"concepts": False, "relations": False},
+    )
+    generator = FakeGenerator()
+    result = await Compiler(
+        config,
+        generator=generator,
+        translator=FakeTranslator(),
+        embedder=FakeEmbedder(),
+    ).build(one_record())
+
+    assert generator.requests == []
+    assert result.counts["forms"] == 0
+    assert result.counts["concepts"] == 0
+    assert result.counts["relations"] == 0
+    assert result.counts["links"] == 0
+
+
+async def test_zero_form_counts_are_not_selected(tmp_path: Path) -> None:
+    config = build_config(
+        tmp_path,
+        languages={"source": "es", "targets": []},
+        forms={"paraphrases": 1, "queries": 0, "terms": 0, "answer": 0},
+        generation={"concepts": False, "relations": False},
+    )
+    result = await Compiler(
+        config,
+        generator=FakeGenerator(),
+        translator=FakeTranslator(),
+        embedder=FakeEmbedder(),
+    ).build(one_record())
+
+    forms = Artifact.open(result.path).forms.all()
+    assert forms
+    assert {form.type for form in forms} == {FormType.PARAPHRASE}
+
+
+async def test_concepts_without_relations_keep_links(tmp_path: Path) -> None:
+    config = build_config(
+        tmp_path,
+        languages={"source": "es", "targets": []},
+        forms={"paraphrases": 0, "queries": 0, "terms": 0, "answer": 0},
+        generation={"concepts": True, "relations": False},
+    )
+    result = await Compiler(
+        config,
+        generator=FakeGenerator(),
+        translator=FakeTranslator(),
+        embedder=FakeEmbedder(),
+    ).build(one_record())
+
+    assert result.counts["forms"] == 0
+    assert result.counts["concepts"] > 0
+    assert result.counts["relations"] == 0
+    assert result.counts["links"] > 0
+
+
+def test_candidate_model_only_contains_enabled_fields() -> None:
+    model = candidate_model(("paraphrases", "terms", "concepts"))
+    assert set(model.model_fields) == {"paraphrases", "terms", "concepts"}
+    schema = model.model_json_schema()
+    assert set(schema["properties"]) == {"paraphrases", "terms", "concepts"}
+
+    empty = candidate_model(())
+    assert empty.model_fields == {}
+
+
+def test_relations_require_concepts(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="generation.relations"):
+        build_config(
+            tmp_path,
+            generation={"concepts": False, "relations": True},
+        )

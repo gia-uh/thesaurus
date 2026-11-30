@@ -45,6 +45,8 @@ generation:
   retries: 1
   max_field_chars: 8000
   max_form_chars: 500
+  concepts: true
+  relations: true
 
 selection:
   strategy: pareto
