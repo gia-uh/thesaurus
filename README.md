@@ -1,6 +1,7 @@
 # Thesaurus
 
 [![CI](https://github.com/gia-uh/thesaurus/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gia-uh/thesaurus/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/thesaurus-ai.svg)](https://pypi.org/project/thesaurus-ai/)
 
 Thesaurus is a co-development between **GIA-UH** and **SYALIA S.R.L.**
 
