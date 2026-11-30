@@ -1,5 +1,5 @@
 [project]
-name = "thesaurus"
+name = "thesaurus-artifacts"
 version = "0.2.0"
 description = "Offline compiler for multilingual lexical search artifacts."
 readme = "README.md"

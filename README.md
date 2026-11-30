@@ -36,8 +36,8 @@ runs the compiler.
 From PyPI:
 
 ```bash
-pip install thesaurus
-pip install "thesaurus[api]"   # Build API and Artifact API
+pip install thesaurus-artifacts
+pip install "thesaurus-artifacts[api]"   # Build API and Artifact API
 ```
 
 From source:

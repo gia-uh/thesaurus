@@ -625,7 +625,7 @@ wheels = [
 ]
 
 [[package]]
-name = "thesaurus"
+name = "thesaurus-artifacts"
 version = "0.2.0"
 source = { editable = "." }
 dependencies = [
