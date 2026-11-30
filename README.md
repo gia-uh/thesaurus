@@ -33,6 +33,15 @@ runs the compiler.
 
 ## Install
 
+From PyPI:
+
+```bash
+pip install thesaurus
+pip install "thesaurus[api]"   # Build API and Artifact API
+```
+
+From source:
+
 ```bash
 uv sync                 # compiler, CLIs, reader, and search runtime
 uv sync --extra api     # Build API and Artifact API

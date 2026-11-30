@@ -1,15 +1,38 @@
 [project]
 name = "thesaurus"
-version = "0.1.0"
+version = "0.2.0"
 description = "Offline compiler for multilingual lexical search artifacts."
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
+authors = [
+    { name = "GIA-UH" },
+    { name = "SYALIA S.R.L." },
+]
+keywords = ["search", "multilingual", "lexical", "nlp", "artifacts"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Text Processing :: Linguistic",
+    "Topic :: Internet :: WWW/HTTP :: Indexing/Search",
+]
+
 dependencies = [
     "lingo-ai>=2.2.1",
     "pydantic>=2.12.4",
     "pyyaml>=6.0.3",
 ]
+
+[project.urls]
+Homepage = "https://github.com/gia-uh/thesaurus"
+Repository = "https://github.com/gia-uh/thesaurus"
+Issues = "https://github.com/gia-uh/thesaurus/issues"
+Changelog = "https://github.com/gia-uh/thesaurus/blob/main/CHANGELOG.md"
+Documentation = "https://github.com/gia-uh/thesaurus/blob/main/docs/spec.md"
 
 [project.optional-dependencies]
 api = [
@@ -35,6 +58,16 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/thesaurus", "src/thesaurus_search"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src",
+    "/tests",
+    "/README.md",
+    "/LICENSE",
+    "/CHANGELOG.md",
+    "/pyproject.toml",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
