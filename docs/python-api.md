@@ -130,7 +130,7 @@ artifact.export_bundle("./backup.tar.gz", overwrite=True)
 ## Validate
 
 ```python
-from thesaurus import validate_artifact
+from thesaurus.artifact import validate_artifact
 
 report = validate_artifact("./artifact")
 print(report.valid)
@@ -139,6 +139,28 @@ for issue in report.issues:
 ```
 
 `report.errors` and `report.warnings` are filtered helpers.
+
+## Review
+
+```python
+from thesaurus.review import ReviewDecision, apply_reviews
+
+report = apply_reviews(
+    "./artifact",
+    [
+        ReviewDecision(
+            target_type="form",
+            target_id="form-...",
+            status="approved",
+            reviewer="alice",
+            note="good",
+        )
+    ],
+    "./artifact-reviewed",
+)
+```
+
+The source is unchanged. See [Review](review.md).
 
 ## Search
 

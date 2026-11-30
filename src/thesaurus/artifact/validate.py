@@ -43,11 +43,13 @@ class ValidationReport(BaseModel):
 
 def validate_artifact(path: str | Path) -> ValidationReport:
     """Validate files, counts, ids, and foreign keys in an artifact."""
-    target = Path(path)
+    source = Path(path)
+    target = source
     issues: list[ValidationIssue] = []
     try:
-        artifact = Artifact.open(target)
+        artifact = Artifact.open(source, validate_bundle=False)
         manifest = artifact.manifest
+        target = artifact.path
     except Exception as exc:  # noqa: BLE001 - validation must report, not raise
         return ValidationReport(
             path=str(target),
@@ -62,7 +64,7 @@ def validate_artifact(path: str | Path) -> ValidationReport:
         )
 
     report = ValidationReport(
-        path=str(target),
+        path=str(source),
         artifact_id=manifest.artifact_id,
         format_version=manifest.format_version,
         valid=True,
@@ -135,6 +137,7 @@ def validate_artifact(path: str | Path) -> ValidationReport:
     _check_references(issues, records_by_collection)
     report.issues = issues
     report.valid = not any(issue.level == "error" for issue in issues)
+    artifact.close()
     return report
 
 

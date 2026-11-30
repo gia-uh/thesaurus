@@ -111,6 +111,9 @@ generation:
   max_form_chars: 500
   concepts: true
   relations: true
+  max_concepts: 3
+  max_relations: 3
+  cooccurrence: false
 ```
 
 `candidate_multiplier` asks the model for more candidates than the final target.
@@ -120,6 +123,11 @@ generation:
 fields from the LLM response schema and skips graph construction. `relations`
 requires `concepts`. If every form count is zero and both graph flags are false,
 the compiler skips generation entirely.
+
+`max_concepts` and `max_relations` cap the model output and are applied again
+deterministically before graph construction. `cooccurrence` is off by default:
+weak `related` edges from terms appearing in the same field are only added when
+explicitly enabled.
 
 ## selection
 

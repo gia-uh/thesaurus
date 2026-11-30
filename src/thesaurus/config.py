@@ -105,6 +105,9 @@ class GenerationConfig(BaseModel):
     max_form_chars: int = Field(default=500, gt=0)
     concepts: bool = True
     relations: bool = True
+    max_concepts: int = Field(default=3, ge=0)
+    max_relations: int = Field(default=3, ge=0)
+    cooccurrence: bool = False
 
     @model_validator(mode="after")
     def _relations_require_concepts(self) -> GenerationConfig:

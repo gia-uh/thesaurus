@@ -15,6 +15,7 @@ from thesaurus import Artifact
 from thesaurus.api.serve.app import create_serve_app
 from thesaurus.artifact import validate_artifact
 from thesaurus.compiler import Compiler
+from thesaurus.compiler.graph import ConceptMention, build_graph
 from thesaurus.compiler.schemas import candidate_model
 from thesaurus.models import Record
 from thesaurus.types import FormType
@@ -124,6 +125,54 @@ async def test_concepts_without_relations_keep_links(tmp_path: Path) -> None:
     assert result.counts["concepts"] > 0
     assert result.counts["relations"] == 0
     assert result.counts["links"] > 0
+
+
+async def test_concepts_and_relations_are_capped(tmp_path: Path) -> None:
+    config = build_config(
+        tmp_path,
+        languages={"source": "es", "targets": []},
+        forms={"paraphrases": 0, "queries": 0, "terms": 0, "answer": 0},
+        generation={
+            "concepts": True,
+            "relations": True,
+            "max_concepts": 1,
+            "max_relations": 0,
+        },
+    )
+    result = await Compiler(
+        config,
+        generator=FakeGenerator(),
+        translator=FakeTranslator(),
+        embedder=FakeEmbedder(),
+    ).build(one_record())
+
+    assert result.counts["concepts"] == 1
+    assert result.counts["relations"] == 0
+
+
+def test_cooccurrence_relations_are_opt_in() -> None:
+    mentions = [
+        ConceptMention(language="es", field_id="field-1", label="robots"),
+        ConceptMention(language="es", field_id="field-1", label="drones"),
+    ]
+
+    without = build_graph(
+        mentions,
+        [],
+        model="test",
+        config_hash="hash",
+        include_cooccurrence=False,
+    )
+    with_cooccurrence = build_graph(
+        mentions,
+        [],
+        model="test",
+        config_hash="hash",
+        include_cooccurrence=True,
+    )
+
+    assert without.relations == []
+    assert len(with_cooccurrence.relations) == 1
 
 
 def test_candidate_model_only_contains_enabled_fields() -> None:

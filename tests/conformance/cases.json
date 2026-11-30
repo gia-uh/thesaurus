@@ -1,0 +1,17 @@
+[
+  {"id":"exact-robotica","query":"robotica","mode":"exact","expected":["doc-1"],"match":"equals"},
+  {"id":"exact-typo","query":"robtóica","mode":"exact","expected":[],"match":"equals"},
+  {"id":"fuzzy-typo","query":"robtóica","mode":"fuzzy","expected":["doc-1"],"match":"contains"},
+  {"id":"prefix-pabell","query":"pabell","mode":"prefix","expected":["doc-1"],"match":"equals"},
+  {"id":"exact-prefix-disabled","query":"pabell","mode":"exact","expected":[],"match":"equals"},
+  {"id":"phrase-energia","query":"\"energia solar\"","mode":"exact","expected":["doc-2"],"match":"equals"},
+  {"id":"english-robotics","query":"robotics","mode":"fuzzy","language":"en","expected":["doc-4"],"match":"equals"},
+  {"id":"language-excludes","query":"robotics","mode":"exact","language":"es","expected":[],"match":"equals"},
+  {"id":"view-es-only","query":"robotics","mode":"exact","view":"es-only","expected":[],"match":"equals"},
+  {"id":"rejected-explicit","query":"rechazado","mode":"exact","statuses":["rejected"],"expected":["doc-2"],"match":"equals"},
+  {"id":"rejected-default","query":"rechazado","mode":"exact","expected":[],"match":"equals"},
+  {"id":"pagination","query":"drones","mode":"exact","limit":1,"offset":1,"expected_total":3,"expected_count":1,"match":"count"},
+  {"id":"negative","query":"xyz inexistente","mode":"fuzzy","expected":[],"match":"equals"},
+  {"id":"expansion-present","query":"robotica","mode":"fuzzy","expected":["doc-3"],"match":"contains"},
+  {"id":"expansion-exact-off","query":"robotica","mode":"exact","expected":["doc-3"],"match":"excludes"}
+]

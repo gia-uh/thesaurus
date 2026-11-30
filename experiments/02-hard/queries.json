@@ -1,0 +1,15 @@
+[
+  {"id": "coverage-cultura", "query": "cultura", "mode": "fuzzy", "expected": []},
+  {"id": "negative-xyz", "query": "xyz inexistente", "mode": "fuzzy", "expected": []},
+  {"id": "salud", "query": "salud", "mode": "fuzzy", "expected": ["doc-6"]},
+  {"id": "comunidad", "query": "comunidad", "mode": "fuzzy", "expected": ["doc-6", "doc-2", "doc-8"]},
+  {"id": "taller", "query": "taller", "mode": "fuzzy", "expected": ["doc-3", "doc-8"]},
+  {"id": "musica", "query": "música", "mode": "fuzzy", "expected": ["doc-7"]},
+  {"id": "robots", "query": "robots", "mode": "fuzzy", "expected": ["doc-1"]},
+  {"id": "paneles", "query": "paneles", "mode": "fuzzy", "expected": ["doc-2"]},
+  {"id": "arte", "query": "arte", "mode": "fuzzy", "expected": ["doc-4"]},
+  {"id": "comida", "query": "comida", "mode": "fuzzy", "expected": ["doc-5"]},
+  {"id": "huertos", "query": "huertos", "mode": "fuzzy", "expected": ["doc-8"]},
+  {"id": "english-solar", "query": "solar panels", "mode": "fuzzy", "language": "en", "expected": ["doc-2"]},
+  {"id": "typo-pabellon", "query": "pabelllon", "mode": "fuzzy", "expected": ["doc-1"]}
+]

@@ -43,6 +43,8 @@ runs the compiler.
 | [HTTP API](https://github.com/gia-uh/thesaurus/blob/main/docs/http-api.md) | Build API and Artifact API |
 | [Artifact format](https://github.com/gia-uh/thesaurus/blob/main/docs/artifact-format.md) | Layers, IDs, bundles |
 | [Search](https://github.com/gia-uh/thesaurus/blob/main/docs/search.md) | Fuzzy, prefix, exact, ranking |
+| [Review](https://github.com/gia-uh/thesaurus/blob/main/docs/review.md) | Approve/reject and create a reviewed artifact |
+| [Evaluation](https://github.com/gia-uh/thesaurus/blob/main/docs/evaluation.md) | Conformance and hard query metrics |
 | [Troubleshooting](https://github.com/gia-uh/thesaurus/blob/main/docs/troubleshooting.md) | Common failures |
 | [Examples](https://github.com/gia-uh/thesaurus/blob/main/examples/README.md) | Runnable scripts and browser demo |
 

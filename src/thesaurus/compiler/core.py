@@ -246,6 +246,7 @@ class Compiler:
             model=self.config.models.llm,
             config_hash=self._config_hash,
             include_relations=include_relations,
+            include_cooccurrence=self.config.generation.cooccurrence,
         )
         links = graph.links + link_forms(
             forms,
@@ -666,6 +667,8 @@ class Compiler:
                         max_chars=self.config.generation.max_form_chars,
                         include_concepts=include_concepts,
                         include_relations=include_relations,
+                        max_concepts=self.config.generation.max_concepts,
+                        max_relations=self.config.generation.max_relations,
                     )
                 )
 
@@ -681,7 +684,9 @@ class Compiler:
                     f"generation failed for {unit.field.id} ({unit.language}): {result}"
                 )
             else:
-                generated.append(_Generated(unit, result))
+                generated.append(
+                    _Generated(unit, self._limit_candidates(result))
+                )
             await self._emit(
                 progress,
                 "generate",
@@ -690,6 +695,42 @@ class Compiler:
             )
         generated.sort(key=lambda item: (item.unit.field.id, item.unit.language))
         return generated
+
+    def _limit_candidates(self, candidates: GeneratedCandidates) -> GeneratedCandidates:
+        """Apply deterministic limits to model-declared concepts and relations."""
+        if not self.config.generation.concepts:
+            concepts = []
+        else:
+            concepts = []
+            seen_concepts: set[str] = set()
+            for concept in candidates.concepts:
+                key = normalize(concept.label)
+                if not key or key in seen_concepts:
+                    continue
+                seen_concepts.add(key)
+                concepts.append(concept)
+                if len(concepts) >= self.config.generation.max_concepts:
+                    break
+
+        relations: list = []
+        if self.config.generation.relations:
+            allowed = {normalize(concept.label) for concept in concepts}
+            seen_relations: set[tuple[str, str, str]] = set()
+            for relation in candidates.relations:
+                source = normalize(relation.source)
+                target = normalize(relation.target)
+                if source not in allowed or target not in allowed or source == target:
+                    continue
+                key = (source, target, relation.type.value)
+                if key in seen_relations:
+                    continue
+                seen_relations.add(key)
+                relations.append(relation)
+                if len(relations) >= self.config.generation.max_relations:
+                    break
+        return candidates.model_copy(
+            update={"concepts": concepts, "relations": relations}
+        )
 
     # -- selection -------------------------------------------------------
 

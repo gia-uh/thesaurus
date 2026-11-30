@@ -83,6 +83,8 @@ class GenerationRequest:
     max_chars: int = 500
     include_concepts: bool = True
     include_relations: bool = True
+    max_concepts: int = 3
+    max_relations: int = 3
 
 
 @dataclass(slots=True)

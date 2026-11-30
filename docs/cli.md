@@ -90,6 +90,27 @@ thesaurus extract --bundle ./artifact.tar.gz --output ./deploy/artifact
 Extraction rejects unsafe paths, symlinks, devices, duplicates, and bundles
 without `manifest.json`.
 
+### review
+
+Apply review decisions and write a new artifact:
+
+```bash
+thesaurus review \
+  --artifact ./artifact \
+  --decisions ./reviews.json \
+  --output ./artifact-reviewed
+```
+
+| Option | Meaning |
+|---|---|
+| `--artifact PATH` | Source artifact or bundle |
+| `--decisions FILE` | JSON decision list |
+| `--output DIR` | Reviewed artifact directory |
+| `--overwrite` | Replace a non-empty output |
+| `--json` | Print the full report |
+
+See [Review](review.md).
+
 ### build-api
 
 Start the token-protected generation service.

@@ -67,6 +67,8 @@ def generation_key(
             "max_chars": request.max_chars,
             "include_concepts": request.include_concepts,
             "include_relations": request.include_relations,
+            "max_concepts": request.max_concepts,
+            "max_relations": request.max_relations,
         }
     )
 

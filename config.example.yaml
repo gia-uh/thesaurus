@@ -47,6 +47,9 @@ generation:
   max_form_chars: 500
   concepts: true
   relations: true
+  max_concepts: 3
+  max_relations: 3
+  cooccurrence: false
 
 selection:
   strategy: pareto

@@ -183,6 +183,47 @@ async function main() {
     true,
   );
 
+  const conformanceCases = await (
+    await fetch("../../tests/conformance/cases.json")
+  ).json();
+  const conformanceBundle = await fetch(
+    "../../tests/conformance/artifact.tar.gz",
+  );
+  const conformanceClient = await SearchClient.fromBundle(conformanceBundle);
+  for (const testCase of conformanceCases) {
+    const options = {
+      mode: testCase.mode ?? "fuzzy",
+      language: testCase.language,
+      view: testCase.view,
+      limit: testCase.limit ?? 10,
+      offset: testCase.offset ?? 0,
+      statuses: testCase.statuses,
+    };
+    const response = conformanceClient.search(testCase.query, options);
+    const resultIds = response.hits.map((hit) => hit.documentId);
+    const match = testCase.match ?? "equals";
+    if (match === "equals") {
+      equal(`conformance:${testCase.id}`, resultIds, testCase.expected);
+    } else if (match === "contains") {
+      check(
+        `conformance:${testCase.id}`,
+        testCase.expected.every((id) => resultIds.includes(id)),
+        JSON.stringify(resultIds),
+      );
+    } else if (match === "excludes") {
+      check(
+        `conformance:${testCase.id}`,
+        testCase.expected.every((id) => !resultIds.includes(id)),
+        JSON.stringify(resultIds),
+      );
+    } else if (match === "count") {
+      equal(`conformance:${testCase.id}:total`, response.total, testCase.expected_total);
+      equal(`conformance:${testCase.id}:count`, resultIds.length, testCase.expected_count);
+    } else {
+      check(`conformance:${testCase.id}`, false, `unknown match ${match}`);
+    }
+  }
+
   const summary = `${failed ? "FAIL" : "PASS"} ${passed} passed, ${failed} failed`;
   output.textContent = `${lines.join("\n")}\n\n${summary}`;
   document.documentElement.dataset.result = failed ? "failed" : "passed";

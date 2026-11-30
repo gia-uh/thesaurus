@@ -55,6 +55,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     extract.add_argument("--overwrite", action="store_true")
     extract.add_argument("--no-validate", action="store_true")
 
+    review = subparsers.add_parser(
+        "review",
+        help="Apply review decisions and create a new artifact.",
+    )
+    review.add_argument("--artifact", required=True, help="Source artifact or bundle.")
+    review.add_argument("--decisions", required=True, help="JSON review decision list.")
+    review.add_argument("--output", required=True, help="Reviewed artifact directory.")
+    review.add_argument("--overwrite", action="store_true")
+    review.add_argument("--json", action="store_true", help="Print the full report.")
+
     build = subparsers.add_parser("build", help="Compile a corpus into an artifact.")
     build.add_argument("--config", required=True, help="Path to the execution config.")
     build.add_argument("--output", help="Override the artifact directory.")
@@ -153,6 +163,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _export(args)
     if args.command == "extract":
         return _extract(args)
+    if args.command == "review":
+        return _review(args)
     if args.command == "build":
         return _build(args)
     if args.command == "build-api":
@@ -237,6 +249,31 @@ def _extract(args: argparse.Namespace) -> int:
             ensure_ascii=False,
         )
     )
+    return 0
+
+
+def _review(args: argparse.Namespace) -> int:
+    from thesaurus.review import apply_reviews, load_decisions
+
+    try:
+        decisions = load_decisions(args.decisions)
+        report = apply_reviews(
+            args.artifact,
+            decisions,
+            args.output,
+            overwrite=args.overwrite,
+        )
+    except Exception as exc:  # noqa: BLE001 - CLI boundary
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        print(report.model_dump_json(indent=2))
+    else:
+        print(
+            f"reviewed {report.applied} record(s) -> {report.output} "
+            f"({report.counts})"
+        )
     return 0
 
 

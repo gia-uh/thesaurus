@@ -115,8 +115,8 @@ so identical builds produce identical ids.
 - `Link`: weighted edge from a field or form to a concept.
 
 Concepts are deduplicated per language by normalized label. Model-declared
-relations are merged with co-occurrence relations; duplicate edges keep the
-highest weight.
+relations are merged; co-occurrence relations are optional and disabled by
+default. Duplicate edges keep the highest weight.
 
 ### Validation
 
@@ -207,7 +207,9 @@ outputs:
 - typed relations between those concepts (`generation.relations`)
 
 Disabled fields are removed from the response schema and prompt. Relations
-require concepts. If nothing is enabled, generation is skipped.
+require concepts. If nothing is enabled, generation is skipped. Concepts and
+relations are capped by `max_concepts` and `max_relations`; co-occurrence edges
+are opt-in and disabled by default.
 
 The prompt forbids invented facts, dates, prices, and names. Output is cleaned,
 deduplicated, length-capped, and never allowed to replace the source field.
@@ -237,9 +239,8 @@ generation order instead of aborting the build.
 
 Concept mentions from every generated field are merged by `(language, normalized
 label)`. Relations declared by the model are mapped to concept ids; invalid or
-self edges are dropped. Concepts co-occurring in a field receive a `related`
-edge weighted by co-occurrence count. Term forms whose normalized text equals a
-concept label are linked to that concept.
+self edges are dropped. Co-occurrence `related` edges are opt-in and off by default. Term forms whose
+normalized text equals a concept label are linked to that concept.
 
 ### 4.8 Incremental cache
 

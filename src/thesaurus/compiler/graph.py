@@ -48,6 +48,7 @@ def build_graph(
     model: str,
     config_hash: str,
     include_relations: bool = True,
+    include_cooccurrence: bool = False,
 ) -> Graph:
     """Merge mentions into deduplicated concepts, relations, and links."""
     provenance = Provenance(method="llm", model=model, config_hash=config_hash)
@@ -107,10 +108,10 @@ def build_graph(
             provenance=provenance,
         )
 
-    if not include_relations:
+    if not include_relations or not include_cooccurrence:
         return Graph(
             concepts=sorted(concepts.values(), key=lambda item: item.id),
-            relations=[],
+            relations=sorted(relations.values(), key=lambda item: item.id),
             links=sorted(links.values(), key=lambda item: item.id),
         )
 

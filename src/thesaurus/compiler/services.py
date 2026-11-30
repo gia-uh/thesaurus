@@ -19,7 +19,7 @@ from thesaurus.compiler.schemas import (
 )
 from thesaurus.config import CompilerConfig
 
-GENERATOR_PROMPT_VERSION = 2
+GENERATOR_PROMPT_VERSION = 3
 TRANSLATOR_PROMPT_VERSION = 1
 
 GENERATOR_SYSTEM = """\
@@ -28,7 +28,10 @@ For one field of one document, produce concise retrieval forms that a search
 engine could match against. Stay faithful to the given text. Never invent
 facts, prices, dates, or names. Write all output in the requested language.
 Terms must be lowercase noun phrases. Queries must read like real user
-searches. Answers must be short and directly supported by the text.
+searches. Answers must be short and directly supported by the text. Concepts
+must be domain-specific, never generic words, document types, actions, or
+adjectives. Add a relation only when the text supports it; use related only as
+a last resort.
 """
 
 TRANSLATOR_SYSTEM = """\
@@ -149,11 +152,13 @@ class LingoGenerator:
             requested.append("- answer: one short answer")
         if "concepts" in enabled:
             requested.append(
-                "- concepts: canonical domain concepts mentioned in the field"
+                f"- concepts: up to {request.max_concepts} domain-specific "
+                "concepts mentioned in the field; no generic words"
             )
         if "relations" in enabled:
             requested.append(
-                "- relations: typed relations between those concepts "
+                f"- relations: up to {request.max_relations} typed relations "
+                "between those concepts, only when supported by the text "
                 "(equivalent, paraphrase, abbreviation, broader, narrower, related)"
             )
         requested.extend(

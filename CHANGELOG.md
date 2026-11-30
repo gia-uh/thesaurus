@@ -20,6 +20,13 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   `--relations/--no-relations`.
 - Empty form/concept/relation/link collections remain valid and searchable in
   the Python and JS runtimes and the Artifact API.
+- Graph quality controls: `generation.max_concepts`, `generation.max_relations`,
+  and `generation.cooccurrence` (off by default). Deterministic post-processing
+  drops duplicate/orphan concepts and relations before graph construction.
+- Review workflow with `thesaurus review`, `ReviewDecision`, and
+  `apply_reviews`. Decisions write a new artifact, preserve the source, add
+  audit events, and validate the result.
+- Shared Python/JS conformance fixture and browser checks.
 
 ## [0.2.0] - 2026-11-30
 

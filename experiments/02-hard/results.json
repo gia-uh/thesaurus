@@ -1,0 +1,208 @@
+{
+  "artifact": "/home/yudivian/Workspace/thesaurus/experiments/01-smoke/artifact",
+  "queries": 13,
+  "positive_queries": 11,
+  "negative_queries": 2,
+  "precision@1": 0.8462,
+  "precision@3": 0.8077,
+  "recall@5": 1.0,
+  "mrr_positive": 0.8939,
+  "negative_false_positive_rate": 0.0,
+  "avg_ms": 0.109,
+  "rows": [
+    {
+      "id": "coverage-cultura",
+      "query": "cultura",
+      "expected": [],
+      "ids": [],
+      "precision@1": 0.0,
+      "precision@3": 0.0,
+      "recall@5": 1.0,
+      "rank": null,
+      "ms": 0.097
+    },
+    {
+      "id": "negative-xyz",
+      "query": "xyz inexistente",
+      "expected": [],
+      "ids": [],
+      "precision@1": 0.0,
+      "precision@3": 0.0,
+      "recall@5": 1.0,
+      "rank": null,
+      "ms": 0.048
+    },
+    {
+      "id": "salud",
+      "query": "salud",
+      "expected": [
+        "doc-6"
+      ],
+      "ids": [
+        "doc-6",
+        "doc-8"
+      ],
+      "precision@1": 1.0,
+      "precision@3": 0.5,
+      "recall@5": 1.0,
+      "rank": 1,
+      "ms": 0.165
+    },
+    {
+      "id": "comunidad",
+      "query": "comunidad",
+      "expected": [
+        "doc-2",
+        "doc-6",
+        "doc-8"
+      ],
+      "ids": [
+        "doc-6",
+        "doc-2",
+        "doc-8"
+      ],
+      "precision@1": 1.0,
+      "precision@3": 1.0,
+      "recall@5": 1.0,
+      "rank": 3,
+      "ms": 0.188
+    },
+    {
+      "id": "taller",
+      "query": "taller",
+      "expected": [
+        "doc-3",
+        "doc-8"
+      ],
+      "ids": [
+        "doc-3",
+        "doc-8"
+      ],
+      "precision@1": 1.0,
+      "precision@3": 1.0,
+      "recall@5": 1.0,
+      "rank": 2,
+      "ms": 0.105
+    },
+    {
+      "id": "musica",
+      "query": "música",
+      "expected": [
+        "doc-7"
+      ],
+      "ids": [
+        "doc-7"
+      ],
+      "precision@1": 1.0,
+      "precision@3": 1.0,
+      "recall@5": 1.0,
+      "rank": 1,
+      "ms": 0.128
+    },
+    {
+      "id": "robots",
+      "query": "robots",
+      "expected": [
+        "doc-1"
+      ],
+      "ids": [
+        "doc-1"
+      ],
+      "precision@1": 1.0,
+      "precision@3": 1.0,
+      "recall@5": 1.0,
+      "rank": 1,
+      "ms": 0.132
+    },
+    {
+      "id": "paneles",
+      "query": "paneles",
+      "expected": [
+        "doc-2"
+      ],
+      "ids": [
+        "doc-2"
+      ],
+      "precision@1": 1.0,
+      "precision@3": 1.0,
+      "recall@5": 1.0,
+      "rank": 1,
+      "ms": 0.149
+    },
+    {
+      "id": "arte",
+      "query": "arte",
+      "expected": [
+        "doc-4"
+      ],
+      "ids": [
+        "doc-4"
+      ],
+      "precision@1": 1.0,
+      "precision@3": 1.0,
+      "recall@5": 1.0,
+      "rank": 1,
+      "ms": 0.049
+    },
+    {
+      "id": "comida",
+      "query": "comida",
+      "expected": [
+        "doc-5"
+      ],
+      "ids": [
+        "doc-5"
+      ],
+      "precision@1": 1.0,
+      "precision@3": 1.0,
+      "recall@5": 1.0,
+      "rank": 1,
+      "ms": 0.054
+    },
+    {
+      "id": "huertos",
+      "query": "huertos",
+      "expected": [
+        "doc-8"
+      ],
+      "ids": [
+        "doc-8"
+      ],
+      "precision@1": 1.0,
+      "precision@3": 1.0,
+      "recall@5": 1.0,
+      "rank": 1,
+      "ms": 0.068
+    },
+    {
+      "id": "english-solar",
+      "query": "solar panels",
+      "expected": [
+        "doc-2"
+      ],
+      "ids": [
+        "doc-2"
+      ],
+      "precision@1": 1.0,
+      "precision@3": 1.0,
+      "recall@5": 1.0,
+      "rank": 1,
+      "ms": 0.177
+    },
+    {
+      "id": "typo-pabellon",
+      "query": "pabelllon",
+      "expected": [
+        "doc-1"
+      ],
+      "ids": [
+        "doc-1"
+      ],
+      "precision@1": 1.0,
+      "precision@3": 1.0,
+      "recall@5": 1.0,
+      "rank": 1,
+      "ms": 0.062
+    }
+  ]
+}
