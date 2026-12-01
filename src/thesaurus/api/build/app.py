@@ -32,6 +32,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from thesaurus.api.build.jobs import BuildJob, JobStore
 from thesaurus.api.build.servers import ServerManager
 from thesaurus.api.common import dump, envelope, error
+from thesaurus.artifact import validate_artifact
 from thesaurus.compiler.core import Compiler
 from thesaurus.config import CompilerConfig, load_config
 from thesaurus.types import BuildStatus
@@ -323,6 +324,24 @@ async def _run_build(
             job.error = str(exc)
             job.set_status(BuildStatus.FAILED)
             job.message = "failed"
+            return
+
+        try:
+            validation = validate_artifact(result.path)
+        except Exception as exc:  # noqa: BLE001 - surfaced through the job
+            logger.exception("artifact validation raised for %s", job.id)
+            job.error = f"artifact validation failed: {exc}"
+            job.set_status(BuildStatus.FAILED)
+            job.message = "validation failed"
+            return
+        if not validation.valid:
+            details = "; ".join(
+                f"{issue.code}: {issue.message}" for issue in validation.errors
+            )
+            job.error = f"artifact validation failed: {details}"
+            job.counts = result.counts
+            job.set_status(BuildStatus.FAILED)
+            job.message = "validation failed"
             return
 
         job.result = result

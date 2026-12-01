@@ -5,7 +5,7 @@ All notable changes to Thesaurus are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.0] - 2026-11-30
 
 ### Added
 
@@ -32,6 +32,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   facets in Python and JavaScript.
 - Optional query stopwords, synonym expansion, and phrase slop in Python and
   JavaScript, exposed through `thesaurus-search` flags.
+- Build API validates the written artifact before marking a job succeeded.
+- `SearchClient` supports `close()` and the context-manager protocol for bundle
+  extractions.
+- `validate_artifact`, `ValidationReport`, and `ValidationIssue` are exported
+  from `thesaurus`.
+- `py.typed` markers for both Python packages.
 
 ## [0.2.0] - 2026-11-30
 

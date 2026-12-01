@@ -56,6 +56,16 @@ class SearchClient:
     def stats(self) -> IndexStats:
         return self.index.stats
 
+    def close(self) -> None:
+        """Release a temporary bundle extraction, if any."""
+        self.artifact.close()
+
+    def __enter__(self) -> SearchClient:
+        return self
+
+    def __exit__(self, *_args) -> None:
+        self.close()
+
     def search(
         self,
         query: str,

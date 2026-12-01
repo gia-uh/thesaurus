@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 import thesaurus.api.build.app as build_api
 from tests.fakes import FakeEmbedder, FakeGenerator, FakeTranslator
 from thesaurus.api.build.app import BuildSettings, create_build_app
-from thesaurus.artifact import Artifact
+from thesaurus.artifact import Artifact, ValidationIssue, ValidationReport
 from thesaurus.compiler import Compiler as RealCompiler
 from thesaurus.models import BuildProgress
 
@@ -147,6 +147,34 @@ def test_build_events_stream(client: TestClient) -> None:
         lines = [line for line in stream.iter_lines() if line]
     assert "event: done" in lines
     assert any(line.startswith("data: ") for line in lines)
+
+
+def test_build_api_fails_invalid_artifact(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def invalid(_path):
+        return ValidationReport(
+            path="artifact",
+            artifact_id="artifact",
+            valid=False,
+            issues=[
+                ValidationIssue(
+                    level="error",
+                    code="test_invalid",
+                    message="deliberately invalid",
+                )
+            ],
+        )
+
+    monkeypatch.setattr(build_api, "validate_artifact", invalid)
+    response = start_build(client, artifact_id="invalid")
+    job = wait_for(client, response.json()["data"]["build_id"])
+    assert job["status"] == "failed"
+    assert "artifact validation failed" in job["error"]
+    result = client.get(
+        f"/builds/{job['build_id']}/result", headers=auth()
+    )
+    assert result.status_code == 409
 
 
 def test_build_api_passes_generation_toggles(client: TestClient) -> None:

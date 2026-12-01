@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from tests.search_fixture import build_search_artifact
+from thesaurus.artifact import export_bundle
 from thesaurus.types import Status
 from thesaurus_search import MatchReason, SearchClient, SearchMode
 from thesaurus_search.cli import main as search_main
@@ -94,6 +95,18 @@ def test_pagination_and_stats(client: SearchClient) -> None:
     assert response.index.documents == 4
     assert response.index.fields == 8
     assert response.index.terms > 0
+
+
+def test_search_client_closes_bundle_temporary_directory(
+    artifact_path: Path, tmp_path: Path
+) -> None:
+    bundle = tmp_path / "search.tar.gz"
+    export_bundle(artifact_path, bundle)
+    with SearchClient.open(bundle) as client:
+        temporary = client.artifact.path
+        assert temporary.exists()
+        assert client.search("robotica", mode="exact").total == 1
+    assert not temporary.exists()
 
 
 def test_field_boosts_snippets_facets_and_min_should_match(client: SearchClient) -> None:

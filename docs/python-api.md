@@ -130,7 +130,7 @@ artifact.export_bundle("./backup.tar.gz", overwrite=True)
 ## Validate
 
 ```python
-from thesaurus.artifact import validate_artifact
+from thesaurus import validate_artifact
 
 report = validate_artifact("./artifact")
 print(report.valid)
@@ -167,21 +167,20 @@ The source is unchanged. See [Review](review.md).
 ```python
 from thesaurus_search import SearchClient, SearchMode, SearchPolicy
 
-client = SearchClient.open("./artifact")
+with SearchClient.open("./artifact") as client:
+    print(client.stats)
+    fuzzy = client.search("robtóica")
+    prefix = client.search("pabell", mode=SearchMode.PREFIX)
+    exact = client.search("robótica", mode=SearchMode.EXACT)
 
-client.manifest
-client.stats
-
-fuzzy = client.search("robtóica")
-prefix = client.search("pabell", mode=SearchMode.PREFIX)
-exact = client.search("robótica", mode=SearchMode.EXACT)
-
-fuzzy.hits[0].document_id
-fuzzy.hits[0].score
-fuzzy.hits[0].fields[0].reasons
-fuzzy.query_terms
-fuzzy.took_ms
+    print(fuzzy.hits[0].document_id)
+    print(fuzzy.hits[0].score)
+    print(fuzzy.hits[0].fields[0].reasons)
+    print(fuzzy.query_terms)
+    print(fuzzy.took_ms)
 ```
+
+`SearchClient` releases a bundle extraction at context exit.
 
 Filters:
 
