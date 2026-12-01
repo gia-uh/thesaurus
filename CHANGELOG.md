@@ -27,6 +27,11 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   `apply_reviews`. Decisions write a new artifact, preserve the source, add
   audit events, and validate the result.
 - Shared Python/JS conformance fixture and browser checks.
+- Search ranking/UX controls: per-field boosts, `min_should_match`, snippets,
+  highlight spans, pagination offsets, and language/field-path/form-type/status
+  facets in Python and JavaScript.
+- Optional query stopwords, synonym expansion, and phrase slop in Python and
+  JavaScript, exposed through `thesaurus-search` flags.
 
 ## [0.2.0] - 2026-11-30
 

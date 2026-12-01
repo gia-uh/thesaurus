@@ -96,6 +96,98 @@ def test_pagination_and_stats(client: SearchClient) -> None:
     assert response.index.terms > 0
 
 
+def test_field_boosts_snippets_facets_and_min_should_match(client: SearchClient) -> None:
+    base = client.search("robotica", mode="exact")
+    boosted = client.search(
+        "robotica", mode="exact", field_boosts={"title": 5.0}
+    )
+
+    def field_score(response, document_id: str, path: str) -> float:
+        hit = next(
+            hit for hit in response.hits if hit.document_id == document_id
+        )
+        return next(field.score for field in hit.fields if field.path == path)
+
+    assert field_score(boosted, "doc-1", "title") > field_score(
+        base, "doc-1", "title"
+    )
+    assert any(field.snippet for hit in base.hits for field in hit.fields)
+
+    facets = client.search(
+        "drones",
+        mode="exact",
+        facets=["language", "field_path"],
+    )
+    assert facets.facets["language"]["es"] == 2
+    assert facets.facets["language"]["en"] == 1
+    assert facets.facets["field_path"]
+    with pytest.raises(ValueError, match="unsupported facet"):
+        client.search("drones", facets=["nope"])
+
+    assert client.search(
+        "robotica solar", mode="exact", min_should_match=2
+    ).total == 0
+    assert client.search(
+        "robotica solar", mode="exact", min_should_match=1
+    ).total >= 2
+
+
+def test_stopwords_synonyms_slop_highlights_and_pagination(client: SearchClient) -> None:
+    stopped = client.search(
+        "drones para exteriores",
+        mode="exact",
+        stopwords={"para"},
+    )
+    assert all(term.term != "para" for term in stopped.query_terms)
+
+    synonyms = client.search(
+        "robots",
+        mode="fuzzy",
+        synonyms={"robots": {"drones"}},
+    )
+    assert any(term.reason == "synonym" for term in synonyms.query_terms)
+
+    without_slop = client.search('"drones exteriores"', mode="exact")
+    with_slop = client.search(
+        '"drones exteriores"', mode="exact", phrase_slop=1
+    )
+    assert any(
+        "phrase~1" in reason
+        for hit in with_slop.hits
+        for field in hit.fields
+        for reason in field.reasons
+    )
+    assert not any(
+        "phrase~" in reason
+        for hit in without_slop.hits
+        for field in hit.fields
+        for reason in field.reasons
+    )
+
+    highlighted = client.search("drones", mode="exact")
+    spans = [
+        highlight
+        for hit in highlighted.hits
+        for field in hit.fields
+        for highlight in field.highlights
+    ]
+    assert spans
+    assert all(span.start < span.end for span in spans)
+
+    facet = client.search(
+        "drones",
+        mode="exact",
+        facets=["form_type", "status"],
+    )
+    assert facet.facets["form_type"]["term"] >= 1
+    assert facet.facets["status"]["proposed"] >= 1
+
+    page = client.search("drones", mode="exact", limit=1, offset=0)
+    assert page.next_offset == 1
+    assert page.previous_offset is None
+    assert client.search("drones", mode="exact", limit=1, offset=1).previous_offset == 0
+
+
 def test_cli_query_and_stats(
     artifact_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -128,3 +220,41 @@ def test_cli_query_and_stats(
     assert search_main(["stats", "--artifact", str(artifact_path), "--json"]) == 0
     stats = json.loads(capsys.readouterr().out)
     assert stats["documents"] == 4
+
+
+def test_cli_search_controls(
+    artifact_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert (
+        search_main(
+            [
+                "query",
+                "drones para exteriores",
+                "--artifact",
+                str(artifact_path),
+                "--mode",
+                "exact",
+                "--stopword",
+                "para",
+                "--field-boost",
+                "title=2",
+                "--facet",
+                "language",
+                "--phrase-slop",
+                "1",
+                "--min-should-match",
+                "1",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["next_offset"] is None
+    assert payload["facets"]["language"]
+    assert all(term["term"] != "para" for term in payload["query_terms"])
+    assert any(
+        field["highlights"]
+        for hit in payload["hits"]
+        for field in hit["fields"]
+    )

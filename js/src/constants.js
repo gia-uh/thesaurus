@@ -9,6 +9,7 @@ export const MatchReason = Object.freeze({
   PREFIX: "prefix",
   FUZZY: "fuzzy",
   EXPANSION: "expansion",
+  SYNONYM: "synonym",
   PHRASE: "phrase",
 });
 

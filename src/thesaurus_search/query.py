@@ -18,6 +18,7 @@ PRIORITY = {
     MatchReason.PREFIX: 3,
     MatchReason.FUZZY: 2,
     MatchReason.EXPANSION: 1,
+    MatchReason.SYNONYM: 1,
 }
 
 
@@ -41,6 +42,7 @@ def expand_query(
     mode: SearchMode,
     expand: bool,
     policy: SearchPolicy,
+    synonyms: dict[str, set[str]] | None = None,
 ) -> list[QueryTerm]:
     """Turn query tokens into weighted index terms."""
     terms: dict[str, QueryTerm] = {}
@@ -91,6 +93,20 @@ def expand_query(
                     )
                 )
 
+    if mode == SearchMode.FUZZY and synonyms:
+        for token in tokens:
+            for synonym in synonyms.get(token, set()):
+                for term in _synonym_terms(synonym):
+                    if term in index.postings:
+                        add(
+                            QueryTerm(
+                                term=term,
+                                weight=0.6,
+                                reason=MatchReason.SYNONYM,
+                                source=token,
+                            )
+                        )
+
     if mode == SearchMode.FUZZY and expand:
         for expansion in index.expansion_terms(
             tokens,
@@ -108,6 +124,12 @@ def expand_query(
             )
 
     return sorted(terms.values(), key=lambda term: (-term.weight, term.term))
+
+
+def _synonym_terms(value: str) -> list[str]:
+    from thesaurus_search.text import tokenize
+
+    return tokenize(value)
 
 
 def _prefix_terms(index: SearchIndex, token: str, limit: int) -> list[str]:

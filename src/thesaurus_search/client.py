@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import replace
 from pathlib import Path
 
@@ -13,6 +13,7 @@ from thesaurus.types import FormType, Status
 from thesaurus_search.index import SearchIndex, Unit
 from thesaurus_search.models import (
     FieldMatch,
+    Highlight,
     IndexStats,
     QueryTerm,
     SearchHit,
@@ -69,10 +70,29 @@ class SearchClient:
         form_types: set[FormType] | None = None,
         expand: bool = True,
         min_score: float = 0.0,
+        field_boosts: dict[str, float] | None = None,
+        facets: list[str] | None = None,
+        min_should_match: int | None = None,
+        stopwords: set[str] | None = None,
+        synonyms: dict[str, set[str]] | None = None,
+        phrase_slop: int = 0,
     ) -> SearchResponse:
         """Search the artifact and return ranked document hits."""
         if limit < 0 or offset < 0:
             raise ValueError("limit and offset must be non-negative")
+        if min_should_match is not None and min_should_match < 0:
+            raise ValueError("min_should_match must be non-negative")
+        if phrase_slop < 0:
+            raise ValueError("phrase_slop must be non-negative")
+        facet_keys = list(dict.fromkeys(facets or []))
+        unsupported_facets = set(facet_keys) - {
+            "language",
+            "field_path",
+            "form_type",
+            "status",
+        }
+        if unsupported_facets:
+            raise ValueError(f"unsupported facets: {sorted(unsupported_facets)}")
         mode = SearchMode(mode)
         started = time.perf_counter()
 
@@ -96,14 +116,17 @@ class SearchClient:
             depth = selected.max_depth
 
         remainder, phrases = extract_phrases(query)
-        tokens = list(
-            dict.fromkeys(
-                tokenize(remainder)
-                + [token for phrase in phrases for token in tokenize(phrase)]
-            )
-        )
+        remainder_tokens = tokenize(remainder)
+        if stopwords:
+            remainder_tokens = [
+                token for token in remainder_tokens if token not in stopwords
+            ]
+        phrase_tokens = [
+            token for phrase in phrases for token in tokenize(phrase)
+        ]
+        tokens = list(dict.fromkeys(remainder_tokens + phrase_tokens))
         if not tokens:
-            return self._empty(query, mode, offset, limit, started)
+            return self._empty(query, mode, offset, limit, started, facet_keys)
 
         policy = replace(self.policy, expansion_depth=depth)
         query_terms = expand_query(
@@ -112,13 +135,15 @@ class SearchClient:
             mode=mode,
             expand=expand and mode == SearchMode.FUZZY and depth > 0,
             policy=policy,
+            synonyms=synonyms,
         )
         if not query_terms:
-            return self._empty(query, mode, offset, limit, started)
+            return self._empty(query, mode, offset, limit, started, facet_keys)
 
         unit_scores: dict[str, float] = defaultdict(float)
         unit_terms: dict[str, list[QueryTerm]] = defaultdict(list)
         unit_phrases: dict[str, list[str]] = defaultdict(list)
+        document_token_matches: dict[str, set[str]] = defaultdict(set)
         units = self.index.units
         total_units = max(len(units), 1)
 
@@ -135,23 +160,36 @@ class SearchClient:
                 if not self._allowed(unit, languages, paths, types, allowed_statuses):
                     continue
                 bm25 = _bm25(frequency, unit, self.index.avg_length)
+                boost = (
+                    field_boosts.get(unit.path, 1.0)
+                    if field_boosts
+                    else 1.0
+                )
                 unit_scores[unit_id] += (
                     inverse_frequency
                     * bm25
                     * query_term.weight
                     * unit.weight
+                    * boost
                 )
                 unit_terms[unit_id].append(query_term)
+                if not query_term.source.startswith("concept:"):
+                    document_token_matches[unit.document_id].add(query_term.source)
 
         if not unit_scores:
-            return self._empty(query, mode, offset, limit, started)
+            return self._empty(query, mode, offset, limit, started, facet_keys)
 
         for unit_id in list(unit_scores):
             unit = units[unit_id]
             for phrase in phrases:
-                if phrase in unit.normalized_text:
+                phrase_words = tokenize(phrase)
+                if self._phrase_matches(unit.tokens, phrase_words, phrase_slop):
                     unit_scores[unit_id] *= self.policy.phrase_boost
                     unit_phrases[unit_id].append(phrase)
+
+        document_units: dict[str, list[str]] = defaultdict(list)
+        for unit_id in unit_scores:
+            document_units[units[unit_id].document_id].append(unit_id)
 
         field_units: dict[str, list[str]] = defaultdict(list)
         for unit_id in unit_scores:
@@ -179,8 +217,10 @@ class SearchClient:
                         reason += f":d{query_term.edit_distance}"
                     reasons.append(reason)
                 for phrase in unit_phrases[unit_id]:
-                    reasons.append(f"phrase:{phrase}")
+                    marker = f"~{phrase_slop}" if phrase_slop else ""
+                    reasons.append(f"phrase{marker}:{phrase}")
             source_field = self.index.fields[field_id]
+            snippet_text = _snippet(best.text, _unique(matched_terms))
             fields[field_id] = FieldMatch(
                 field_id=field_id,
                 path=source_field.path,
@@ -190,6 +230,8 @@ class SearchClient:
                 matched_terms=_unique(matched_terms),
                 matched_forms=_unique(matched_forms),
                 reasons=_unique(reasons),
+                snippet=snippet_text,
+                highlights=_highlights(snippet_text, _unique(matched_terms)),
             )
 
         document_scores: dict[str, float] = defaultdict(float)
@@ -203,9 +245,56 @@ class SearchClient:
             (document_id, score)
             for document_id, score in document_scores.items()
             if score >= min_score
+            and (
+                not min_should_match
+                or len(document_token_matches.get(document_id, set()))
+                >= min_should_match
+            )
         ]
         ranked_documents.sort(key=lambda item: (-item[1], item[0]))
+        facets_data: dict[str, dict[str, int]] = {key: {} for key in facet_keys}
+        if "language" in facet_keys:
+            facets_data["language"] = dict(
+                Counter(
+                    self.index.documents[document_id].language
+                    for document_id, _ in ranked_documents
+                )
+            )
+        if "field_path" in facet_keys:
+            facets_data["field_path"] = dict(
+                Counter(
+                    field.path
+                    for document_id, _ in ranked_documents
+                    for field in document_fields[document_id]
+                )
+            )
+        if "form_type" in facet_keys:
+            facets_data["form_type"] = dict(
+                Counter(
+                    units[unit_id].form_type.value
+                    for document_id, _ in ranked_documents
+                    for unit_id in document_units[document_id]
+                    if units[unit_id].kind == "form"
+                    and units[unit_id].form_type is not None
+                )
+            )
+        if "status" in facet_keys:
+            facets_data["status"] = dict(
+                Counter(
+                    units[unit_id].status.value
+                    for document_id, _ in ranked_documents
+                    for unit_id in document_units[document_id]
+                    if units[unit_id].kind == "form"
+                    and units[unit_id].status is not None
+                )
+            )
         total = len(ranked_documents)
+        next_offset = (
+            offset + limit
+            if limit > 0 and offset + limit < total
+            else None
+        )
+        previous_offset = max(0, offset - limit) if offset > 0 else None
         page = ranked_documents[offset : offset + limit]
 
         hits: list[SearchHit] = []
@@ -235,6 +324,9 @@ class SearchClient:
             limit=limit,
             hits=hits,
             query_terms=query_terms,
+            facets=facets_data,
+            next_offset=next_offset,
+            previous_offset=previous_offset,
             index=self.index.stats,
             took_ms=round((time.perf_counter() - started) * 1000, 3),
         )
@@ -246,6 +338,7 @@ class SearchClient:
         offset: int,
         limit: int,
         started: float,
+        facets: list[str] | None = None,
     ) -> SearchResponse:
         return SearchResponse(
             query=query,
@@ -257,6 +350,35 @@ class SearchClient:
             index=self.index.stats,
             took_ms=round((time.perf_counter() - started) * 1000, 3),
         )
+
+    @staticmethod
+    def _phrase_matches(
+        tokens: list[str], phrase: list[str], slop: int
+    ) -> bool:
+        if not phrase:
+            return False
+        for start, token in enumerate(tokens):
+            if token != phrase[0]:
+                continue
+            position = start
+            matched = True
+            for expected in phrase[1:]:
+                limit = min(len(tokens), position + slop + 2)
+                next_position = next(
+                    (
+                        index
+                        for index in range(position + 1, limit)
+                        if tokens[index] == expected
+                    ),
+                    None,
+                )
+                if next_position is None:
+                    matched = False
+                    break
+                position = next_position
+            if matched:
+                return True
+        return False
 
     @staticmethod
     def _allowed(
@@ -274,6 +396,27 @@ class SearchClient:
             return False
         return unit.status is None or unit.status in statuses
 
+
+def _highlights(snippet: str | None, terms: list[str]) -> list[Highlight]:
+    if not snippet:
+        return []
+    lowered = snippet.casefold()
+    spans: list[Highlight] = []
+    for term in terms:
+        start = 0
+        while True:
+            index = lowered.find(term.casefold(), start)
+            if index < 0:
+                break
+            end = index + len(term)
+            if not any(
+                index < existing.end and end > existing.start for existing in spans
+            ):
+                spans.append(Highlight(term=term, start=index, end=end))
+            start = end
+    return sorted(spans, key=lambda item: (item.start, item.end))
+
+
 def _bm25(frequency: int, unit: Unit, average_length: float) -> float:
     length_ratio = len(unit.tokens) / max(average_length, 1.0)
     denominator = frequency + BM25_K1 * (1.0 - BM25_B + BM25_B * length_ratio)
@@ -282,3 +425,21 @@ def _bm25(frequency: int, unit: Unit, average_length: float) -> float:
 
 def _unique(values) -> list[str]:
     return list(dict.fromkeys(values))
+
+
+def _snippet(text: str, terms: list[str], max_chars: int = 180) -> str | None:
+    clean = " ".join(text.split())
+    if not clean:
+        return None
+    if len(clean) <= max_chars:
+        return clean
+    lowered = clean.casefold()
+    for term in terms:
+        index = lowered.find(term.casefold())
+        if index >= 0:
+            start = max(0, index - 70)
+            end = min(len(clean), start + max_chars)
+            prefix = "…" if start else ""
+            suffix = "…" if end < len(clean) else ""
+            return f"{prefix}{clean[start:end].strip()}{suffix}"
+    return f"{clean[:max_chars].rstrip()}…"

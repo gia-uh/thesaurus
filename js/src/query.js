@@ -4,15 +4,17 @@ import {
   damerauLevenshtein,
   similarity,
 } from "./fuzzy.js";
+import { tokenize } from "./text.js";
 
 const PRIORITY = {
   [MatchReason.EXACT]: 4,
   [MatchReason.PREFIX]: 3,
   [MatchReason.FUZZY]: 2,
   [MatchReason.EXPANSION]: 1,
+  [MatchReason.SYNONYM]: 1,
 };
 
-export function expandQuery(index, tokens, { mode, expand, policy }) {
+export function expandQuery(index, tokens, { mode, expand, policy, synonyms }) {
   const terms = new Map();
 
   function add(term) {
@@ -68,6 +70,26 @@ export function expandQuery(index, tokens, { mode, expand, policy }) {
           similarity: Number(score.toFixed(6)),
           conceptId: null,
         });
+      }
+    }
+  }
+
+  if (mode === SearchMode.FUZZY && synonyms) {
+    for (const token of tokens) {
+      for (const synonym of synonyms[token] ?? []) {
+        for (const term of tokenize(synonym)) {
+          if (index.postings.has(term)) {
+            add({
+              term,
+              weight: 0.6,
+              reason: MatchReason.SYNONYM,
+              source: token,
+              editDistance: null,
+              similarity: null,
+              conceptId: null,
+            });
+          }
+        }
       }
     }
   }

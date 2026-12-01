@@ -52,10 +52,21 @@ client.search(
     field_paths={"title"},
     form_types={"term", "query"},
     expand=True,
+    field_boosts={"title": 2.0},
+    facets=["language", "field_path", "form_type", "status"],
+    min_should_match=1,
+    stopwords={"de", "la"},
+    synonyms={"robots": {"drones"}},
+    phrase_slop=1,
 )
 ```
 
 Result fields are snake_case in Python: `document_id`, `query_terms`, `took_ms`.
+
+Each field match includes a `snippet`, highlight spans, and the matched terms.
+The response can include `facets` by language, field path, form type, and status.
+Pagination is exposed as `next_offset` and `previous_offset`; the library has no
+URL base, so it does not fabricate HTTP links.
 
 ## Browser
 
@@ -76,13 +87,22 @@ Result fields are snake_case in Python: `document_id`, `query_terms`, `took_ms`.
 const exact = client.search("robótica", { mode: "exact" });
 const prefix = client.search("pabell", { mode: "prefix" });
 const english = client.search("robotics", { language: "en" });
+const boosted = client.search("robots", { fieldBoosts: { title: 2 } });
+const faceted = client.search("robots", { facets: ["language"] });
+const strict = client.search("robotica solar", { minShouldMatch: 2 });
+const fuzzy = client.search("robots", {
+  synonyms: { robots: ["drones"] },
+  stopwords: ["de"],
+  phraseSlop: 1,
+});
 ```
 
 The JS API accepts a `Response`, `Blob`, `ArrayBuffer`, `Uint8Array`, or
 `ReadableStream`. It uses native gzip decompression and a small TAR reader; no
 npm, Node, bundler, or dependency.
 
-JS result fields are camelCase (`documentId`, `queryTerms`, `tookMs`).
+JS result fields are camelCase (`documentId`, `queryTerms`, `tookMs`,
+`minShouldMatch`, `fieldBoosts`).
 
 See [`js/README.md`](../js/README.md) for the full JS API.
 
@@ -161,6 +181,14 @@ thesaurus-search query '"energia solar"' --artifact ./artifact
 - `field_paths`;
 - `form_types`;
 - `view`: applies the view's languages, paths, types, statuses, and max depth.
+- `field_boosts`: per-path score multipliers.
+- `min_should_match`: minimum number of distinct original query tokens that
+  must match a document.
+- `facets`: `language`, `field_path`, `form_type`, and `status` counts over the
+  ranked result set.
+- `snippet`: copied from the best matching unit and included per field.
+- `highlights`: spans of matched terms inside the snippet.
+- `next_offset` / `previous_offset`: page navigation offsets.
 
 ## Limitations
 

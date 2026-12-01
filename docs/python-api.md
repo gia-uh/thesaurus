@@ -199,6 +199,12 @@ response = client.search(
     form_types={"term", "query"},
     expand=True,
     min_score=0.0,
+    field_boosts={"title": 2.0},
+    facets=["language", "field_path", "form_type", "status"],
+    min_should_match=1,
+    stopwords={"de", "la"},
+    synonyms={"robots": {"drones"}},
+    phrase_slop=1,
 )
 ```
 

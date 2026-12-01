@@ -31,6 +31,28 @@ export class SearchClient {
     const limit = normalizeNonNegative(options.limit ?? 10, "limit");
     const offset = normalizeNonNegative(options.offset ?? 0, "offset");
     const minScore = options.minScore ?? 0;
+    const minShouldMatch = options.minShouldMatch ?? 0;
+    if (!Number.isInteger(minShouldMatch) || minShouldMatch < 0) {
+      throw new SearchError("minShouldMatch must be a non-negative integer");
+    }
+    const fieldBoosts = options.fieldBoosts ?? null;
+    const stopwords = new Set(options.stopwords ?? []);
+    const synonyms = options.synonyms ?? null;
+    const phraseSlop = options.phraseSlop ?? 0;
+    if (!Number.isInteger(phraseSlop) || phraseSlop < 0) {
+      throw new SearchError("phraseSlop must be a non-negative integer");
+    }
+    const facetKeys = [...new Set(options.facets ?? [])];
+    for (const key of facetKeys) {
+      if (
+        key !== "language" &&
+        key !== "field_path" &&
+        key !== "form_type" &&
+        key !== "status"
+      ) {
+        throw new SearchError(`unsupported facet: ${key}`);
+      }
+    }
 
     let languages = options.language
       ? new Set(Array.isArray(options.language) ? options.language : [options.language])
@@ -51,12 +73,15 @@ export class SearchClient {
     if (statuses === null) statuses = new Set(["proposed", "approved"]);
 
     const { remainder, phrases } = extractPhrases(query);
-    const tokens = unique([
-      ...tokenize(remainder),
-      ...phrases.flatMap((phrase) => tokenize(phrase)),
-    ]);
+    const remainderTokens = tokenize(remainder).filter(
+      (token) => !stopwords.has(token),
+    );
+    const phraseTokens = phrases.flatMap((phrase) => tokenize(phrase));
+    const tokens = unique([...remainderTokens, ...phraseTokens]);
     if (!tokens.length) {
-      return emptyResponse(query, mode, offset, limit, this.index.stats, started);
+      return emptyResponse(
+        query, mode, offset, limit, this.index.stats, started, facetKeys,
+      );
     }
 
     const policy = { ...this.policy, expansionDepth: depth };
@@ -64,14 +89,18 @@ export class SearchClient {
       mode,
       expand: options.expand !== false,
       policy,
+      synonyms,
     });
     if (!queryTerms.length) {
-      return emptyResponse(query, mode, offset, limit, this.index.stats, started);
+      return emptyResponse(
+        query, mode, offset, limit, this.index.stats, started, facetKeys,
+      );
     }
 
     const unitScores = new Map();
     const unitTerms = new Map();
     const unitPhrases = new Map();
+    const documentTokenMatches = new Map();
     const totalUnits = Math.max(this.index.units.size, 1);
 
     for (const queryTerm of queryTerms) {
@@ -84,30 +113,49 @@ export class SearchClient {
       for (const [unitId, frequency] of postings) {
         const unit = this.index.units.get(unitId);
         if (!allowed(unit, languages, paths, formTypes, statuses)) continue;
+        const boost = fieldBoosts?.[unit.path] ?? 1;
         const score =
           inverseFrequency *
           bm25(frequency, unit, this.index.avgLength) *
           queryTerm.weight *
-          unit.weight;
+          unit.weight *
+          boost;
         unitScores.set(unitId, (unitScores.get(unitId) ?? 0) + score);
         if (!unitTerms.has(unitId)) unitTerms.set(unitId, []);
         unitTerms.get(unitId).push(queryTerm);
+        if (!queryTerm.source.startsWith("concept:")) {
+          if (!documentTokenMatches.has(unit.documentId)) {
+            documentTokenMatches.set(unit.documentId, new Set());
+          }
+          documentTokenMatches.get(unit.documentId).add(queryTerm.source);
+        }
       }
     }
 
     if (!unitScores.size) {
-      return emptyResponse(query, mode, offset, limit, this.index.stats, started);
+      return emptyResponse(
+        query, mode, offset, limit, this.index.stats, started, facetKeys,
+      );
     }
 
     for (const unitId of [...unitScores.keys()]) {
       const unit = this.index.units.get(unitId);
       for (const phrase of phrases) {
-        if (unit.normalizedText.includes(phrase)) {
+        if (phraseMatches(unit.tokens, tokenize(phrase), phraseSlop)) {
           unitScores.set(unitId, unitScores.get(unitId) * this.policy.phraseBoost);
           if (!unitPhrases.has(unitId)) unitPhrases.set(unitId, []);
           unitPhrases.get(unitId).push(phrase);
         }
       }
+    }
+
+    const documentUnits = new Map();
+    for (const unitId of unitScores.keys()) {
+      const unit = this.index.units.get(unitId);
+      if (!documentUnits.has(unit.documentId)) {
+        documentUnits.set(unit.documentId, []);
+      }
+      documentUnits.get(unit.documentId).push(unitId);
     }
 
     const fieldUnits = new Map();
@@ -144,11 +192,13 @@ export class SearchClient {
           reasons.push(reason);
         }
         for (const phrase of unitPhrases.get(unitId) ?? []) {
-          reasons.push(`phrase:${phrase}`);
+          const marker = phraseSlop ? `~${phraseSlop}` : "";
+          reasons.push(`phrase${marker}:${phrase}`);
         }
       }
 
       const sourceField = this.index.fields.get(fieldId);
+      const snippetText = snippet(best.text, unique(matchedTerms));
       fields.set(fieldId, {
         fieldId,
         path: sourceField.path,
@@ -158,6 +208,8 @@ export class SearchClient {
         matchedTerms: unique(matchedTerms),
         matchedForms: unique(matchedForms),
         reasons: unique(reasons),
+        snippet: snippetText,
+        highlights: highlights(snippetText, unique(matchedTerms)),
       });
     }
 
@@ -174,12 +226,54 @@ export class SearchClient {
     }
 
     const rankedDocuments = [...documentScores.entries()]
-      .filter(([, score]) => score >= minScore)
+      .filter(
+        ([documentId, score]) =>
+          score >= minScore &&
+          (!minShouldMatch ||
+            (documentTokenMatches.get(documentId)?.size ?? 0) >= minShouldMatch),
+      )
       .sort(([leftId, leftScore], [rightId, rightScore]) => {
         if (leftScore !== rightScore) return rightScore - leftScore;
         return leftId.localeCompare(rightId);
       });
+    const facets = Object.fromEntries(facetKeys.map((key) => [key, {}]));
+    if (facetKeys.includes("language")) {
+      for (const [documentId] of rankedDocuments) {
+        const language = this.index.documents.get(documentId).language;
+        facets.language[language] = (facets.language[language] ?? 0) + 1;
+      }
+    }
+    if (facetKeys.includes("field_path")) {
+      for (const [documentId] of rankedDocuments) {
+        for (const field of documentFields.get(documentId)) {
+          facets.field_path[field.path] = (facets.field_path[field.path] ?? 0) + 1;
+        }
+      }
+    }
+    if (facetKeys.includes("form_type")) {
+      for (const [documentId] of rankedDocuments) {
+        for (const unitId of documentUnits.get(documentId) ?? []) {
+          const unit = this.index.units.get(unitId);
+          if (unit.kind === "form" && unit.formType) {
+            facets.form_type[unit.formType] = (facets.form_type[unit.formType] ?? 0) + 1;
+          }
+        }
+      }
+    }
+    if (facetKeys.includes("status")) {
+      for (const [documentId] of rankedDocuments) {
+        for (const unitId of documentUnits.get(documentId) ?? []) {
+          const unit = this.index.units.get(unitId);
+          if (unit.kind === "form" && unit.status) {
+            facets.status[unit.status] = (facets.status[unit.status] ?? 0) + 1;
+          }
+        }
+      }
+    }
     const total = rankedDocuments.length;
+    const nextOffset =
+      limit > 0 && offset + limit < total ? offset + limit : null;
+    const previousOffset = offset > 0 ? Math.max(0, offset - limit) : null;
     const page = rankedDocuments.slice(offset, offset + limit);
     const hits = page.map(([documentId, score]) => {
       const document = this.index.documents.get(documentId);
@@ -206,6 +300,9 @@ export class SearchClient {
       limit,
       hits,
       queryTerms,
+      facets,
+      nextOffset,
+      previousOffset,
       index: this.index.stats,
       tookMs: round(now() - started, 3),
     };
@@ -240,7 +337,7 @@ function bm25(frequency, unit, averageLength) {
   return (frequency * (BM25_K1 + 1)) / denominator;
 }
 
-function emptyResponse(query, mode, offset, limit, index, started) {
+function emptyResponse(query, mode, offset, limit, index, started, facets = []) {
   return {
     query,
     mode,
@@ -249,9 +346,73 @@ function emptyResponse(query, mode, offset, limit, index, started) {
     limit,
     hits: [],
     queryTerms: [],
+    facets: Object.fromEntries(facets.map((key) => [key, {}])),
+    nextOffset: null,
+    previousOffset: null,
     index,
     tookMs: round(now() - started, 3),
   };
+}
+
+function phraseMatches(tokens, phrase, slop) {
+  if (!phrase.length) return false;
+  for (let start = 0; start < tokens.length; start += 1) {
+    if (tokens[start] !== phrase[0]) continue;
+    let position = start;
+    let matched = true;
+    for (const expected of phrase.slice(1)) {
+      const limit = Math.min(tokens.length, position + slop + 2);
+      let nextPosition = null;
+      for (let index = position + 1; index < limit; index += 1) {
+        if (tokens[index] === expected) {
+          nextPosition = index;
+          break;
+        }
+      }
+      if (nextPosition === null) {
+        matched = false;
+        break;
+      }
+      position = nextPosition;
+    }
+    if (matched) return true;
+  }
+  return false;
+}
+
+function highlights(snippetText, terms) {
+  if (!snippetText) return [];
+  const lowered = snippetText.toLocaleLowerCase();
+  const spans = [];
+  for (const term of terms) {
+    let start = 0;
+    while (true) {
+      const index = lowered.indexOf(term.toLocaleLowerCase(), start);
+      if (index < 0) break;
+      const end = index + term.length;
+      if (!spans.some((span) => index < span.end && end > span.start)) {
+        spans.push({ term, start: index, end });
+      }
+      start = end;
+    }
+  }
+  return spans.sort((left, right) => left.start - right.start || left.end - right.end);
+}
+
+function snippet(text, terms, maxChars = 180) {
+  const clean = text.split(/\s+/).filter(Boolean).join(" ");
+  if (!clean) return null;
+  if (clean.length <= maxChars) return clean;
+  const lowered = clean.toLocaleLowerCase();
+  for (const term of terms) {
+    const index = lowered.indexOf(term.toLocaleLowerCase());
+    if (index >= 0) {
+      const start = Math.max(0, index - 70);
+      const end = Math.min(clean.length, start + maxChars);
+      return `${start ? "…" : ""}${clean.slice(start, end).trim()}${end < clean.length ? "…" : ""}`;
+    }
+  }
+  return `${clean.slice(0, maxChars).trimEnd()}…`;
 }
 
 function round(value, digits = 6) {

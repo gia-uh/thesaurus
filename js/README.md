@@ -70,6 +70,12 @@ client.search(query, {
   formTypes: ["term", "query"],
   expand: true,
   minScore: 0,
+  fieldBoosts: { title: 2.0 },
+  facets: ["language", "field_path", "form_type", "status"],
+  minShouldMatch: 1,
+  stopwords: ["de"],
+  synonyms: { robots: ["drones"] },
+  phraseSlop: 1,
 });
 ```
 
@@ -96,9 +102,14 @@ The result includes:
       matchedTerms,
       matchedForms,
       reasons,
+      snippet,
+      highlights: [{ term, start, end }],
     }],
   }],
   queryTerms,
+  facets,
+  nextOffset,
+  previousOffset,
   index,
   tookMs,
 }

@@ -1,4 +1,4 @@
-import { BundleError, SearchClient, SearchMode } from "../index.js";
+import { BundleError, SearchClient, SearchError, SearchMode } from "../index.js";
 
 const output = document.getElementById("output");
 const lines = [];
@@ -223,6 +223,115 @@ async function main() {
       check(`conformance:${testCase.id}`, false, `unknown match ${match}`);
     }
   }
+
+  const baseScore = client.search("robotica", { mode: "exact" });
+  const boostedScore = client.search("robotica", {
+    mode: "exact",
+    fieldBoosts: { title: 5 },
+  });
+  const baseTitle = baseScore.hits
+    .find((hit) => hit.documentId === "doc-1")
+    ?.fields.find((field) => field.path === "title")?.score;
+  const boostedTitle = boostedScore.hits
+    .find((hit) => hit.documentId === "doc-1")
+    ?.fields.find((field) => field.path === "title")?.score;
+  check("field boost increases score", boostedTitle > baseTitle);
+  check(
+    "snippet is present",
+    baseScore.hits.some((hit) => hit.fields.some((field) => field.snippet)),
+  );
+
+  const facets = client.search("drones", {
+    mode: "exact",
+    facets: ["language", "field_path"],
+  });
+  equal("language facet", facets.facets.language, { es: 2, en: 1 });
+  check("field path facet", Object.keys(facets.facets.field_path).length > 0);
+  equal(
+    "min should match rejects partial matches",
+    client.search("robotica solar", { mode: "exact", minShouldMatch: 2 }).total,
+    0,
+  );
+  check(
+    "min should match keeps partial matches",
+    client.search("robotica solar", { mode: "exact", minShouldMatch: 1 }).total >= 2,
+  );
+  equal(
+    "unsupported facet is rejected",
+    (() => {
+      try {
+        client.search("drones", { facets: ["nope"] });
+        return false;
+      } catch (error) {
+        return error instanceof SearchError;
+      }
+    })(),
+    true,
+  );
+
+  const stopped = client.search("drones para exteriores", {
+    mode: "exact",
+    stopwords: ["para"],
+  });
+  check(
+    "stopwords remove query tokens",
+    stopped.queryTerms.every((term) => term.term !== "para"),
+  );
+
+  const synonyms = client.search("robots", {
+    mode: "fuzzy",
+    synonyms: { robots: ["drones"] },
+  });
+  check(
+    "synonyms add query terms",
+    synonyms.queryTerms.some((term) => term.reason === "synonym"),
+  );
+
+  const noSlop = client.search('"drones exteriores"', { mode: "exact" });
+  const slop = client.search('"drones exteriores"', {
+    mode: "exact",
+    phraseSlop: 1,
+  });
+  check(
+    "phrase slop matches",
+    slop.hits.some((hit) =>
+      hit.fields.some((field) =>
+        field.reasons.some((reason) => reason.startsWith("phrase~1")),
+      ),
+    ),
+  );
+  check(
+    "without phrase slop no phrase match",
+    !noSlop.hits.some((hit) =>
+      hit.fields.some((field) =>
+        field.reasons.some((reason) => reason.startsWith("phrase~")),
+      ),
+    ),
+  );
+
+  check(
+    "highlight spans are present",
+    baseScore.hits.some((hit) =>
+      hit.fields.some((field) => field.highlights.length > 0),
+    ),
+  );
+
+  const extraFacets = client.search("drones", {
+    mode: "exact",
+    facets: ["form_type", "status"],
+  });
+  check("form type facet", (extraFacets.facets.form_type?.term ?? 0) >= 1);
+  check("status facet", (extraFacets.facets.status?.proposed ?? 0) >= 1);
+
+  const page = client.search("drones", { mode: "exact", limit: 1, offset: 0 });
+  equal("next offset", page.nextOffset, 1);
+  equal("previous offset first page", page.previousOffset, null);
+  equal(
+    "previous offset second page",
+    client.search("drones", { mode: "exact", limit: 1, offset: 1 })
+      .previousOffset,
+    0,
+  );
 
   const summary = `${failed ? "FAIL" : "PASS"} ${passed} passed, ${failed} failed`;
   output.textContent = `${lines.join("\n")}\n\n${summary}`;

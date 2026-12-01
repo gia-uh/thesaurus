@@ -177,6 +177,12 @@ thesaurus-search query "robótica" --artifact ./artifact --mode exact
 | `--view NAME` | Apply an artifact view |
 | `--status STATUS` | Allow a review status; repeatable |
 | `--expand/--no-expand` | Enable/disable concept expansion in fuzzy mode |
+| `--stopword WORD` | Remove a query token; repeatable |
+| `--synonym TOKEN=SYNONYM` | Add a query synonym; repeatable |
+| `--phrase-slop N` | Allow N extra tokens between phrase tokens |
+| `--field-boost PATH=WEIGHT` | Boost scores from a field path; repeatable |
+| `--facet NAME` | Add a facet: language, field_path, form_type, status |
+| `--min-should-match N` | Require N distinct query tokens |
 | `--json` | Print the full response |
 
 ### stats

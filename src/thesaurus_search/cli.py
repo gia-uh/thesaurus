@@ -7,6 +7,7 @@ import json
 import sys
 from collections.abc import Sequence
 
+from thesaurus.normalize import normalize
 from thesaurus.types import Status
 from thesaurus_search.client import SearchClient
 
@@ -40,6 +41,42 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=True,
         help="Expand fuzzy queries through concepts and relations.",
     )
+    query.add_argument(
+        "--stopword",
+        action="append",
+        default=[],
+        help="Remove a query token; repeatable.",
+    )
+    query.add_argument(
+        "--synonym",
+        action="append",
+        default=[],
+        help="Add TOKEN=SYNONYM; repeatable.",
+    )
+    query.add_argument(
+        "--phrase-slop",
+        type=int,
+        default=0,
+        help="Maximum extra tokens between phrase tokens.",
+    )
+    query.add_argument(
+        "--field-boost",
+        action="append",
+        default=[],
+        help="Add PATH=WEIGHT; repeatable.",
+    )
+    query.add_argument(
+        "--facet",
+        action="append",
+        choices=["language", "field_path", "form_type", "status"],
+        default=[],
+        help="Facet to include; repeatable.",
+    )
+    query.add_argument(
+        "--min-should-match",
+        type=int,
+        help="Minimum distinct query tokens that must match.",
+    )
     query.add_argument("--json", action="store_true", help="Print the full JSON response.")
 
     stats = subparsers.add_parser("stats", help="Show index size.")
@@ -63,6 +100,21 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
 
         statuses = {Status(status) for status in args.status} if args.status else None
+        synonyms: dict[str, set[str]] = {}
+        for value in args.synonym:
+            token, separator, synonym = value.partition("=")
+            if not separator or not token.strip() or not synonym.strip():
+                raise ValueError(f"invalid synonym: {value}")
+            synonyms.setdefault(normalize(token), set()).add(synonym)
+        field_boosts: dict[str, float] = {}
+        for value in args.field_boost:
+            path, separator, weight = value.partition("=")
+            if not separator or not path.strip():
+                raise ValueError(f"invalid field boost: {value}")
+            boost = float(weight)
+            if boost <= 0:
+                raise ValueError("field boosts must be positive")
+            field_boosts[path] = boost
         response = client.search(
             args.text,
             mode=args.mode,
@@ -72,6 +124,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             view=args.view,
             statuses=statuses,
             expand=args.expand,
+            field_boosts=field_boosts or None,
+            facets=args.facet or None,
+            min_should_match=args.min_should_match,
+            stopwords={normalize(word) for word in args.stopword} or None,
+            synonyms=synonyms or None,
+            phrase_slop=args.phrase_slop,
         )
     except Exception as exc:  # noqa: BLE001 - CLI boundary
         print(f"error: {exc}", file=sys.stderr)

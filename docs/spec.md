@@ -413,7 +413,11 @@ that produced it.
 
 `SearchClient.search` supports language, view, status, field path, and form type
 filters, plus limit and offset. Results contain document id, score, language,
-matched fields, matched terms, matched forms, and per-field reasons.
+matched fields, matched terms, matched forms, per-field reasons, and snippets.
+Queries can apply per-field boosts, `min_should_match`, optional stopwords,
+configured synonyms, phrase slop, and facets by language, field path, form type,
+and status. Results expose `next_offset` and `previous_offset`; the library has
+no URL base and does not fabricate HTTP links.
 
 The runtimes do not expose an HTTP service in the MVP. Search evaluation and a
 dedicated search service are future work.

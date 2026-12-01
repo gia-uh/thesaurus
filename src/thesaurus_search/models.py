@@ -22,7 +22,16 @@ class MatchReason(StrEnum):
     PREFIX = "prefix"
     FUZZY = "fuzzy"
     EXPANSION = "expansion"
+    SYNONYM = "synonym"
     PHRASE = "phrase"
+
+
+class Highlight(BaseModel):
+    """A matched span inside a snippet."""
+
+    term: str
+    start: int
+    end: int
 
 
 class QueryTerm(BaseModel):
@@ -48,6 +57,8 @@ class FieldMatch(BaseModel):
     matched_terms: list[str] = Field(default_factory=list)
     matched_forms: list[str] = Field(default_factory=list)
     reasons: list[str] = Field(default_factory=list)
+    snippet: str | None = None
+    highlights: list[Highlight] = Field(default_factory=list)
 
 
 class SearchHit(BaseModel):
@@ -80,5 +91,8 @@ class SearchResponse(BaseModel):
     limit: int
     hits: list[SearchHit] = Field(default_factory=list)
     query_terms: list[QueryTerm] = Field(default_factory=list)
+    facets: dict[str, dict[str, int]] = Field(default_factory=dict)
+    next_offset: int | None = None
+    previous_offset: int | None = None
     index: IndexStats
     took_ms: float
